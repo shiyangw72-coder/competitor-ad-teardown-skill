@@ -1,6 +1,6 @@
 # Competitor Ad Teardown
 
-**v3.7.2** · [简体中文](README.md) · [AGPL-3.0](LICENSE)
+**v3.10.0** · [简体中文](README.md) · [AGPL-3.0](LICENSE)
 
 ## Ask once after installation
 
@@ -34,15 +34,41 @@ For a network check, run `python scripts/teardown.py lookup --term "seguro auto"
 
 Ask your host to find competitor ads for a product, buyer and market. For instance, “I sell storage baskets to Mexican retailers. Find real Spanish ad excerpts with links, explain them in English and propose three original drafts. Use free sources only.”
 
+## Ask for a larger sample
+
+> Find 40 course ads across Facebook and TikTok in Brazil. Use public sources, remove duplicates and link each record.
+
+```sh
+python scripts/teardown.py lookup --country BR --term curso --goal 40 --out ../course-review
+```
+
+The goal is 30–100 candidates **in total**, across the requested platforms. The host supplies local keywords and screens the product and buyer. This can take several minutes. The actual count may be lower or zero. For fast discovery omit `--goal`. The optional Scavio integration stays off by default.
+
+The volume workflow follows scoped public next-page links and checks individual archive pages. It also filters BigSpy public creative cards locally by country, platform and keyword. Page plus creative ID identifies a card. The country label is not proof of targeting. A small European benchmark and country-labelled PiPiADS advertiser records yield separate leads only. Other-market ideas, history and pending links never count. Open `candidates.csv` and then `peers.csv` after review. With `--goal`, both stages also require the target count for exit 0. A partial result uses exit 2 and retains the valid subset.
+
+## What the host delivers
+
+Ask for three original test ads and a six-part plan covering conversion goals, audience, creative, spending limits, scaling and review. After `confirm-market`, use `python3 scripts/teardown.py run --lookup lookup-01 --task strategy --out plan-01`. Have the AI review the material, fill in `review.json`, then run `python3 scripts/teardown.py run --out plan-01`. Only selected records are used. A missing platform stays visible. Public archives can support a reference plan with Chinese headings, never a verified live-market ranking.
+
+For a full review, use a fresh directory and `--task full --fetch` with verified public details and permission for the linked media. FFmpeg and FFprobe are required for video. The host reviews the actual frames, audio, landing text and attribution. Local timestamped ASR is optional. A machine transcript alone cannot pass listening checks. The scripts handle retrieval, calculations and validation. The host writes and reviews the content.
+
+Use `budget --metrics metrics.json` or pass `--metrics` during initial report preparation. The [input example](references/plan.md) uses hypothetical business data. Convert close rates to fractions. The step is a percent of the current daily budget. Without business inputs, give formulas and conditions only. No ad account is operated.
+
 ## Browser-free public lookup
 
 ```sh
-python3 scripts/teardown.py lookup --term perfume --country BR --out lookup-01
+python3 scripts/teardown.py lookup --expand --term perfume --country BR --out lookup-01
 ```
 
 Open NEXT.md. The host reads the source excerpts and runs `confirm-market --out lookup-01 --keep` followed by the selected numbers. No numbers means none qualify. Retrieval returns 0 for country-and-keyword candidates on each platform. Review returns 0 only when each requested platform has a retained peer. Gaps return 2. Keep each run in a fresh directory.
 
 Ad Repository records the observer's country. Media Ads Library may list actual targeting for Facebook. Use `--platform facebook --target-only` for the latter. TikTok Top Ads checks the displayed region with optional host-discovered URLs via `--links found.urls`. An observation does not prove targeting or active status. Use `--references-only` for legacy inspiration sources or `--official-only` to exclude archives.
+
+## Extended free research
+
+The host prepares local keywords, aliases, buying situations, exclusions and brand hints for any industry. Built-in translations cover a small seed vocabulary. Use an optional JSON `--recipe` for a new market. After checking fit with `confirm-market`, pass `--follow-up previous-folder` to try more terms or unreviewed results. Quick mode has 16 checks per run. With `--goal N` the cap is the smaller of 180 and 2 × N + 18. Stop after at most three linked rounds. Respect access restrictions and stopped hosts.
+
+The extra sources include Sprites and WhatScales Meta cards, plus PiPiADS and SocialPeta for TikTok inspiration. `ideas.md` stays outside the market counts. For a separate creative plan select actual I numbers with `run --lookup lookup-01 --ideas 1 --task strategy --out ideas-01`. This does not verify the country or the specific Meta placement. Use `--history` on confirmation and later lookups for an optional local index. `--cache-days 0` prefers same-day reviewed history if all requested platforms are represented. A cache hit is never fresh evidence. See the [expanded search guide](references/expansion.md).
 
 ## Guided report
 
