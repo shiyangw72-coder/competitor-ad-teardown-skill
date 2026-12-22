@@ -66,14 +66,22 @@ def proxy_options(proxy):
     return {"market_route":proxy} if isinstance(proxy,egress.Route) else {}
 
 
+class TemporaryDetailError(ValueError):
+    """A single upstream error without a rate limit, challenge or retry instruction."""
+
+
 def fetch(url,kind,proxy_hosts=(),origin=None,*,market_route=None):
+    if kind=="benchmark":
+        import public_cards
+        if origin!=public_cards.EU or url!=public_cards.BENCH:
+            raise ValueError("Unexpected benchmark")
     advertisers=kind=="advertiser_index"
     if advertisers and (origin!="mediaadslibrary.com" or url!="https://mediaadslibrary.com/sitemaps/advertisers-1.xml"):
         raise ValueError("Unexpected advertiser index")
     index=kind=="public_index"
     if index and (origin!="www.pipiads.com" or not re.fullmatch(r"https://www[.]pipiads[.]com/sitemap_examples_[0-9]{1,2}[.]xml",url)):
         raise ValueError("Unexpected index")
-    cap=8_000_000 if advertisers else 3_000_000 if index else LIMITS[kind]
+    cap=128_000 if kind=="benchmark" else 8_000_000 if advertisers else 3_000_000 if index else LIMITS[kind]
     search=origin in {"www.adsrepository.com","mediaadslibrary.com"}
     deadline=time.monotonic()+45
     for _ in range(4):
@@ -85,27 +93,35 @@ def fetch(url,kind,proxy_hosts=(),origin=None,*,market_route=None):
             if proxy_hosts!=(p.hostname,) or p.hostname!=origin or origin not in egress.HOSTS:
                 raise ValueError("Unexpected public host")
             destination=endpoint(url)[1] if market_route.protocol=="socks5" else None
-            c=egress.PublicConnection(origin,market_route,30 if search else 15,context,destination)
+            c=egress.PublicConnection(origin,market_route,40 if search else 15,context,destination)
         elif proxy_hosts:
             proxy=urlsplit(getproxies().get("https",""))
             if proxy.scheme!="http" or not proxy.hostname or "@" in proxy.netloc or proxy.path not in ("","/"):
                 raise ValueError("trusted HTTP CONNECT proxy required in HTTPS_PROXY")
-            c=http.client.HTTPSConnection(proxy.hostname,proxy.port or 80,timeout=30 if search else 25 if index else 15,context=context)
+            c=http.client.HTTPSConnection(proxy.hostname,proxy.port or 80,timeout=40 if search else 25 if index else 15,context=context)
             c.set_tunnel(p.hostname,443)
         else:
-            c=http.client.HTTPSConnection(p.hostname,timeout=30 if search else 25 if index else 10,context=context)
+            c=http.client.HTTPSConnection(p.hostname,timeout=40 if search else 25 if index else 10,context=context)
             c._create_connection=lambda *args,**kwargs:socket.create_connection((ip,443),timeout=10)
         try:
             c.request("GET",(p.path or "/")+("?"+p.query if p.query else ""),
-                      headers={"User-Agent":"AdReview/3.7","Accept-Encoding":"identity"})
+                      headers={"User-Agent":"AdReview/3.10","Accept-Encoding":"identity"})
             resp=c.getresponse()
             if resp.status in (301,302,303,307,308) and resp.getheader("Location"):
                 url=urljoin(url,resp.getheader("Location"))
                 continue
+            if (origin=="www.adsrepository.com" and resp.status in (502,503,504) and
+                    not any(resp.getheader(k) is not None for k in ("Retry-After","cf-mitigated","WWW-Authenticate","X-RateLimit-Remaining"))):
+                body=resp.read(4096).lower()
+                if not re.search(b"captcha|rate.limit|too many|access denied|challenge|forbidden|blocked|try again later|verify you|unusual traffic",body):
+                    raise TemporaryDetailError("HTTP "+str(resp.status))
             if resp.status!=200:
                 raise ValueError("HTTP "+str(resp.status))
             ct=resp.headers.get_content_type()
-            if index or advertisers:
+            if kind=="benchmark":
+                if ct not in ("text/plain","application/json","application/x-ndjson","application/octet-stream"):
+                    raise ValueError("Expected a public JSON lines file")
+            elif index or advertisers:
                 if ct not in ("application/xml","text/xml"):
                     raise ValueError("Unexpected index type")
             elif not (ct in ("text/html","text/plain","application/xhtml+xml") if kind=="landing"
@@ -133,24 +149,37 @@ class Visible(HTMLParser):
         self.parts=[]
         self.lines=[]
         self.actions=[]
+        self.active=[]
+        self.controls=0
         self.lang=""
     def handle_starttag(self,tag,attrs):
         attrs=dict(attrs)
         if tag=="html":
             self.lang=attrs.get("lang","")
+        hidden=bool(self.stack or tag in self.skip or "hidden" in attrs or attrs.get("aria-hidden")=="true" or
+                    re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",attrs.get("style") or "",re.I))
+        if not hidden and (tag in ("textarea","select") or (tag=="input" and
+                (attrs.get("type") or "text").lower() not in ("hidden","submit","reset","button","image"))):
+            self.controls+=1
         if tag in ("img","input","meta","link","br","hr","source","area","param","base","wbr","embed","col","track"):
             return
-        if self.stack or tag in self.skip or "hidden" in attrs or attrs.get("aria-hidden")=="true" or re.search(
-                r"display\s*:\s*none",attrs.get("style") or "",re.I):
+        if hidden:
             self.stack.append(tag)
         elif tag in ("a","form","button"):
             target=attrs.get("href") or attrs.get("action") or attrs.get("formaction")
-            self.actions.append(dict(tag=tag,to=n.clean_url(urljoin(self.url,target)) if target else ""))
+            action=dict(tag=tag,to=n.clean_url(urljoin(self.url,target)) if target else "",label="")
+            self.actions.append(action)
+            self.active.append(action)
     def handle_endtag(self,tag):
+        if not self.stack and self.active and self.active[-1]["tag"]==tag:
+            self.active.pop()
         if self.stack and self.stack[-1]==tag:
             self.stack.pop()
     def handle_data(self,data):
         if not self.stack:
+            if self.active and self.active[-1]["tag"]!="form":
+                a=self.active[-1]
+                a["label"]=" ".join((a["label"]+" "+data).split())[:120]
             self.parts.extend(data.split())
             if data.strip():
                 self.lines.append(data.strip())
@@ -200,7 +229,7 @@ def save_item(out,item,buf,final_url):
         if len(text)<12 or re.search(r"verify you are human|captcha|access denied|just a moment|登录后继续",text[:350],re.I):
             raise ValueError("blocked or insufficient text")
         path=out/(key+".json")
-        n.write_json(path,dict(text=text,actions=parser.actions[:100],language=parser.lang))
+        n.write_json(path,dict(text=text,actions=parser.actions[:100],language=parser.lang,control_count=parser.controls))
         paths=[path]
         item.update(page=path.name,final_url=final_url)
     elif kind=="image":
