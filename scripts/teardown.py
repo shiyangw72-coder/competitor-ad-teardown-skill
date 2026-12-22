@@ -470,6 +470,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     modes = p.add_subparsers(dest="mode",required=True)
     modes.add_parser("doctor")
+    calc=modes.add_parser("budget",help="Recalculate operator-supplied limits, no account actions")
+    calc.add_argument("--metrics",type=Path,required=True)
     q=modes.add_parser("quick",help="describe legacy exports or snapshots without review or ranking")
     q.add_argument("--input",type=Path,nargs="+",required=True)
     q.add_argument("--out",type=Path,required=True)
@@ -508,6 +510,11 @@ def main():
             return market.confirm(args)
         if args.mode=="lookup":
             return lookup.run(args)
+        if args.mode=="budget":
+            import performance
+            values=research.read(args.metrics)
+            print(json.dumps(performance.compute(values),ensure_ascii=False,indent=2))
+            return 0
         if args.mode=="find":
             return discover.run(args)
         if args.mode=="run":
