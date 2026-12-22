@@ -1,6 +1,28 @@
-# 作品与来源说明 · Third-party notices
+# 项目版权和许可 · Copyright and license
 
-MIT covers this project's original code and documentation. Third-party excerpts, trademarks, platform pages and media are not relicensed by this project. The examples contain short quotations for identification and commentary only, not a license to reuse ads in campaigns. No endorsement or affiliation is implied.
+Copyright (C) 2026 shiyangw72-coder
+
+原项目 · Original project
+
+https://github.com/shiyangw72-coder/competitor-ad-teardown-skill
+
+本项目的原创代码和文档采用 [GNU Affero 通用公共许可证第 3 版](LICENSE)（AGPL-3.0，仅限第 3 版）。
+
+- 分发二次开发的版本时，须保留版权和许可声明，醒目标明改动内容和修改日期，将受许可约束的作品整体同样以 AGPL-3.0 开源，并按许可要求提供相应的源代码。
+- 如果修改版支持通过计算机网络远程交互，须按第 13 条向所有与该版本远程交互的用户醒目提供通过网络免费获取相应源代码的途径。
+
+The original code and documentation are licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0).
+
+- When distributing a modified version, retain the copyright and license notices, prominently state what you changed and the dates of the changes, license the entire covered work under AGPL-3.0, and provide the corresponding source code as required by the license.
+- If your modified version supports remote interaction over a computer network, section 13 requires you to prominently offer all users interacting with it remotely a way to obtain the corresponding source code over the network at no charge.
+
+以上为许可摘要，完整条款见 [LICENSE](LICENSE)。The full terms in [LICENSE](LICENSE) govern.
+
+## 第三方资料与来源 · Third-party notices
+
+第三方广告摘录、商标、平台页面和媒体素材的权利归各自权利人。示例仅供辨识和评论，未授予将这些广告用于投放的权利。
+
+Third-party excerpts, trademarks, platform pages and media are not relicensed by this project. The examples contain short quotations for identification and commentary only, not a license to reuse ads in campaigns. No endorsement or affiliation is implied.
 
 2026 年 12 月 22 日逐项核对的公开广告文字来源如下。每个链接可在详情的 Ad caption 栏核对。页面可能下架、跳转、要求登录或改变区域显示。
 
