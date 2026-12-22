@@ -242,9 +242,11 @@ def prepare(run,out,local=None,online=False,state=None,limit=3,refs=None,proxy_h
     urls={}
     if state:
         data=research.read(state)
-        if not any(
-                f["sha256"]==hashlib.sha256(json.dumps(data["public"],ensure_ascii=False,indent=2,
-                allow_nan=False).encode()).hexdigest() for f in snap["inputs"]):
+        # New exports use LF. Accept the exact legacy Windows rendering as well.
+        public = json.dumps(data["public"], ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+        inputs = {f["sha256"] for f in snap["inputs"]}
+        if (hashlib.sha256(public).hexdigest() not in inputs and
+                hashlib.sha256(public.replace(b"\n", b"\r\n")).hexdigest() not in inputs):
             raise ValueError("Private state does not match a public export")
         urls=data["urls"]
     items=sample(rows,mapping,limit,refs,top_ads)
