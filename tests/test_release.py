@@ -1,5 +1,6 @@
 """Release tests use synthetic inputs, pinned public excerpts and mocked API pages."""
 import csv
+import hashlib
 from datetime import date
 import json
 import os
@@ -364,3 +365,51 @@ class Local(unittest.TestCase):
             self.assertTrue(sources.matches(item["platform"],item["source_url"],item["id"]))
             self.assertIn(item["review"]["excerpt"],item["body"])
             self.assertIn(item["source_url"],(ROOT/"NOTICE.md").read_text(encoding="utf-8"))
+
+
+class ReleaseMetadata(unittest.TestCase):
+    def test_verbatim_gnu_license(self):
+        # https://www.gnu.org/licenses/agpl-3.0.txt, including leading spaces and final LF.
+        data = (ROOT / "LICENSE").read_bytes()
+        self.assertTrue(data.startswith(b"                    GNU AFFERO GENERAL PUBLIC LICENSE\n"))
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0")
+        self.assertIn("LICENSE", install.FILES)
+
+    def test_bilingual_notice(self):
+        self.assertIn("NOTICE.md", install.FILES)
+        notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8").split("\n## ", 1)[0]
+        for required in ("Copyright (C) 2026 shiyangw72-coder",
+                         "https://github.com/shiyangw72-coder/competitor-ad-teardown-skill",
+                         "保留版权和许可声明", "修改日期", "第 13 条", "相应的源代码",
+                         "copyright and license notices", "dates of the changes",
+                         "section 13", "corresponding source code"):
+            self.assertIn(required, notice)
+
+    def test_project_license_statements(self):
+        # Check project claims throughout the documents, not third-party license credits.
+        legacy = r"\bMIT\b"
+        claims = (legacy + r"\s+(?:license\s+)?(?:covers|governs|applies to)\s+(?:the |this |our )?project"
+                  r"|(?:\b(?:this|our|the) project\b|本项目|本仓库)[^.\n。]{0,100}" + legacy)
+        for name in ("NOTICE.md", "README.md", "README.en.md"):
+            with self.subTest(file=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                self.assertNotRegex(text, re.compile(claims, re.I))
+                if name == "NOTICE.md":
+                    license_section = text.split("\n## ", 1)[0]
+                else:
+                    self.assertIn("[AGPL-3.0](LICENSE)", text.splitlines()[2])
+                    license_section = text.rsplit("\n## ", 1)[-1]
+                self.assertIn("AGPL-3.0", license_section)
+                self.assertNotRegex(license_section, re.compile(legacy, re.I))
+
+    def test_release_version_consistency(self):
+        for name in ("SKILL.md", "skill.yaml"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r'(?m)^\s*version: "' + re.escape(app.VERSION) + r'"$')
+        for name in ("START.md", "MOBILE.txt", "README.md", "README.en.md", "TESTING.md"):
+            intro = (ROOT / name).read_text(encoding="utf-8").splitlines()[:3]
+            self.assertIn("v" + app.VERSION, "\n".join(intro), name)
+        headings = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+        self.assertTrue(next(line for line in headings if line.startswith("## ")).startswith(
+            "## " + app.VERSION + " "))
