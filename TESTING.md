@@ -1,0 +1,263 @@
+# v3.7.1 验收说明 · 2026 年 12 月 22 日
+
+## 正式包复测方法
+
+在解压后的源码目录运行 `python tests/run_tests.py` 做离线检查。按 [快速上手](START.md) 在独立目录运行两次联网对照。也可用 `python tests/live_lookup.py --execute --term "seguro auto" --country BR --out ../isolated-br` 隔离运行。需要联网许可，不需要广告 API 密钥、浏览器或付费服务。
+
+先看 diagnostic.json 的 build 是否为 3.7.1。分别查看每个平台的 checks，确认搜索、详情是否实际读取。初筛按次记录，不能当作去重样本。counts 中的 matches 是详情候选条数。最后看 NEXT.md，运行 confirm-market 并读 peers.json。对照词只用于检验程序，不要拿其他国家或产品的结果填补业务缺口。
+
+## 带认证代理的复测反馈
+
+使用者在另一个运行环境复测了 v3.7.0-netcheck2 候选包。该环境沿用代理认证后，巴西 `seguro auto` 的 Facebook 初筛 9 条、核对详情后 2 条，TikTok 初筛 2 条、核对详情后 1 条。美国 `wicker basket` 的两个检索页都已读取，均无匹配。以上是使用者提供的候选包结果。公开样本会变化，数字不作为自动验收的固定目标。正式包沿用这套代理传输逻辑。
+
+# v3.7.0 免费查询实测记录
+
+## 3.7.0-netcheck2 复测 · 2026 年 12 月 22 日
+
+本次在 Linux、Python 3.12 的运行环境验证，未在 Muse 的环境或用户的 Windows 电脑上运行。联网使用宿主原有的 HTTP CONNECT 出口。未启动浏览器，未使用广告账号、广告密钥、演示数据或付费接口。
+
+| 条件 | Facebook | TikTok | 结果 |
+|---|---:|---:|---|
+| BR / seguro auto | 2 | 1 | market_matches，复核后保留 3 条第三方存档，2 个品牌 |
+| US / wicker basket | 0 | 0 | no_match，两个平台均读到搜索页，未匹配到合格记录 |
+
+网络是否可用与具体关键词是否有记录分开判断。不能根据上次的 unsupported_proxy 确定 Muse 具体用哪种协议。请按 START.md 复测并看 diagnostic.json 的 build、network、codes 和 checks。仅提供展示地的存档无法证明定向。
+
+tests/test_egress.py 使用本机成对套接字、临时证书和虚构的代理账号，验证 HTTP、HTTPS、SOCKS5、SOCKS5H 到单条 HTTPS 请求的传输、证书拒绝、凭据隔离和禁止回退。仅其中的本地 TLS 集成测试需要 openssl 命令。代理兼容测试没有使用外部代理服务，不代表已在 Muse 的实际网络中成功。下文是早先版本的历史记录。
+
+## 3.7.0-netcheck 补充实测 · 2026 年 12 月 22 日
+
+在同一个 Linux 环境里用 v3.7.0 原包和排查副本做对照。未使用浏览器、账号、广告密钥、付费服务或预填链接。环境已配置可信 HTTPS 出口。未进入 Muse 环境。
+
+| 本轮实际执行 | Facebook | TikTok | 说明 |
+|---|---:|---:|---|
+| 原包默认查询，BR / seguro auto | 0 | 0 | 域名解析失败，共用存档停止，未再发起 TikTok 检索 |
+| 原包显式使用已有出口，BR / seguro auto | 2 | 1 | 读到第三方广告详情 |
+| 排查副本默认配置，BR / seguro auto | 2 | 1 | 自动沿用同一出口，按商品复核保留 3 条 |
+| 排查副本默认配置，US / wicker basket | 0 | 0 | 两平台的存档搜索页均已读取，no_match |
+
+本次复测未覆盖用户实际所在环境。数据和访问条件会变化。下文保留原版发布时的记录，历史测试项数与排查副本分开。源码包可执行 `python tests/live_lookup.py --execute --term "seguro auto" --country BR --out ../test-br`，测试命令需要能启动隔离的 Python 子进程。只排查查询可直接运行 START.md 的命令。
+
+## 原版记录
+
+2026 年 12 月 22 日。使用 Linux 和 Python 3.12.16。仅发送公开 HTTPS 请求。本轮未使用浏览器、登录会话、API 密钥或付费服务。
+
+## 复核结果
+
+四组查询两边都留下了相关广告，共 10 条平台记录。它们来自第三方收录的展示记录，国家指采集者看到广告的地点。不能当作广告主设置的投放定向，不能据此计算当前市场份额。Loovi 的两条是同一品牌。表内仅链接逐条复核保留的单条来源。
+
+| 国家及行业 | 实际关键词 | Facebook | TikTok | 结果 |
+|---|---|---|---|---|
+| 巴西 · 香水 | `perfume` | [Agustin Fernandez](https://www.adsrepository.com/ads/0275d986-e4b5-4e6d-91b6-004e075c1513) | [Mawwal Arabia BR](https://www.adsrepository.com/ads/c0c60b4a-b5bd-4a4d-96fe-ca559fac57cd) | 双平台有样本 |
+| 巴西 · 技术课程 | `curso` | [Printer Help](https://www.adsrepository.com/ads/b3b00f52-e5df-4c8a-a94b-5c2f8cfae892) | [Expert Cursos](https://www.adsrepository.com/ads/73fdc801-c421-43e1-9673-bce29b259c28) | 双平台有样本 |
+| 巴西 · 保险宽词 | `seguro` | 0 条 | [Loovi](https://www.adsrepository.com/ads/b243b874-76b2-4c0b-89be-5916b47c5d0f)、[Suhai Seguradora](https://www.adsrepository.com/ads/5bfab2ca-dd00-47fd-88a6-2190fa23c875) | 缺样本 |
+| 巴西 · 汽车保险 | `seguro auto` | [Creditas Seguros](https://www.adsrepository.com/ads/200c63a4-3645-47d3-822b-e45d4828098c)、[Loovi](https://www.adsrepository.com/ads/26836ccf-7bba-43d8-9670-d96e435df7c8) | [Loovi](https://www.adsrepository.com/ads/b243b874-76b2-4c0b-89be-5916b47c5d0f) | 双平台有样本 |
+| 墨西哥 · 职业课程 | `curso` | [Cofes Cursos de proteccion y seguridad](https://www.adsrepository.com/ads/f419af98-1405-43aa-b931-f6cdf4574cfe)、[Happy Tooth](https://www.adsrepository.com/ads/e76af944-e4be-4d31-94b4-d2cc96b30b97) | [santander\_mexico](https://www.adsrepository.com/ads/3a70a988-7968-46cd-a1a3-f99c9a55bcb3) | 双平台有样本 |
+| 美国 · 编织篮 | `wicker basket` | 0 条 | 0 条 | 缺样本 |
+| 美国 · 游戏鼠标 | `mouse` | 0 条 | [Xen Vermax](https://www.adsrepository.com/ads/dc2805ae-53f9-49f1-826b-d4ae7aa7dd0f)、[Xen Bewitching](https://www.adsrepository.com/ads/aa988f92-2492-4fcc-a5f5-33d07d6841bc) | 缺样本 |
+| 英国 · 精华液 | `serum` | [Beauty of Joseon : 조선미녀](https://mediaadslibrary.com/ad/beauty-of-joseon-1518247640134779) | 0 条 | 缺样本 |
+
+以上是开发与安装复测中选定的八组证据。没有做随机抽样，不能计算全行业成功率。英国精华液一组额外提供了本次联网搜索发现的 TikTok 详情网址，该页面未返回可核对的官方广告。其余七组只传国家、关键词和新目录。没有预填广告编号或从包内演示数据回填。
+
+正式打包前用 v3.7.0 新安装的副本重新发起两次无链接、无账号查询。巴西 `seguro auto` 仍取得 Facebook 2 条、TikTok 1 条，复核保留 3 条。美国 `wicker basket` 返回双零，检索和复核均按缺口退出。没有把负例算作广告命中。
+
+## 为什么有些结果没算
+
+- 香水复核排除了洗衣产品、赠品活动。课程按职业技能培训类别匹配，不能据此断言课程主题和买家完全相同。
+- 巴西 `seguro` 同时用于表达“安全”和社会保险。宽词下 Facebook 两条均不合格，改用车险短语后找到了同类广告。原来的缺口仍保留。
+- 美国 `wicker basket` 两个公开列表都未返回可核实的单条记录。扩大到一般收纳篮也不能证明是柳编。美国鼠标的 Facebook 记录虽然写了 Seen in United States，原页标注的是阿根廷市场域名。按保守原则排除，并在后续代码中增加区域域名冲突检查。
+- 另测美国披萨，发现巴西雷亚尔价格；美国咖啡结果混入菲律宾品牌账号。增加货币和品牌地域冲突过滤后仍要求执行者复核实际市场。无直接地区证据时禁止从品牌、币种、语言、落地页猜测定向。
+- 其他探路结果包括美国 `gaming` 和南非 `insurance`，均只拿到 TikTok 样本。巴西 `carro` 混有二手车、保险和行车相关产品，不能当作双平台二手车卖家。英国 `boot` 单平台核对了 [GRASSMEN](https://mediaadslibrary.com/ad/grassmen-1480454697518275) 的 Facebook 版位和第三方定向字段。
+- TikTok 另通过宿主搜索发现并用无浏览器脚本复核了 [Neubrain 官方地区与广告文案](https://ads.tiktok.com/business/creativecenter/topads/7342315962610253825/pc/en)。官方搜索不属于纯 Python 自动发现路线。Meta 官方搜索页在本次环境返回 HTTP 403，未绕过限制。
+
+## 复测办法
+
+安装或解压后，使用新的输出目录。下面的联网验收清空子进程账户环境，把 HOME、USERPROFILE 和 PATH 指向空目录，拒绝子程序启动、浏览器库、凭据请求和付费适配器。保留受信任的 CA 证书。本次环境由运营方提供已有的可信出站网络，执行时加了 `--proxy`。允许直接出站的机器用默认命令。禁止为重试而更换身份或出口。
+
+```sh
+python tests/run_tests.py
+python tests/live_lookup.py --execute --term perfume --country BR --out evidence-perfume
+python tests/live_lookup.py --execute --term "seguro auto" --country BR --out evidence-auto
+python tests/live_lookup.py --execute --term curso --country MX --out evidence-training
+python tests/live_lookup.py --execute --term "wicker basket" --country US --out evidence-weaving
+```
+
+联网测试成功只代表有平台、广告主体、正文、国家和关键词证据。运行者还要阅读每份 NEXT.md，执行 `python scripts/teardown.py confirm-market --out 本轮目录 --keep` 加上复核过的本轮序号。没有合格记录时不加序号。程序将保留项和缺少的平台写入 peers.json。命令返回 2 表示缺样本。每次检索结果都可能变化。
+
+本机离线回归通过 408 项，含 335 项 unittest、13 项基础检查、16 项审计和两组各 22 项兼容性检查。仅在 Linux 运行，不声称已完成其他操作系统的 CI。Scavio 增强保留，本次未发付费请求。旧版本验收记录沿用各自旧口径。
+
+# v3.6.0 无浏览器查询验收
+
+2026-12-22 · Linux · Python 3.12.16
+
+## 实际查到的结果
+
+从商品词发起，不传广告编号。两轮均运行了 `tests/live_lookup.py`。这些是公开存档样本。地区输入是用户检索意图，不能视为所有结果的投放市场。没有把存档计入目标地区官方广告统计。
+
+| 查询词和地区 | Facebook | TikTok |
+|---|---|---|
+| coffee，马来西亚 | Crush 存档 [Blackout Coffee Co.](https://trycrush.ai/ad-library/ad/675848632125409) 和 [Joker Specialty Coffee](https://trycrush.ai/ad-library/ad/1332469701288728)。有 Facebook 版位、广告编号和 Meta 回链，地区未核 | 读取广告主索引后找到 [ZUS Coffee](https://www.pipiads.com/tiktok-ads-examples/ZUSCoffee-tiktok-ads-1771659768251425)。该条存档标 MY，日期 2023-07-27 至 2024-03-20 |
+| shoes，加拿大 | [Campus Shoes 记录一](https://trycrush.ai/ad-library/ad/1653648972434290) 和[记录二](https://trycrush.ai/ad-library/ad/901913406171735)。两条编号，短摘相同，同一广告主，地区未核 | [Level Shoes](https://www.pipiads.com/tiktok-ads-examples/LevelShoes%D9%84%D9%8A%D9%81%D9%8A%D9%84%D8%B4%D9%88%D8%B2-tiktok-ads-1779526998145041) 的英阿双语署名与网址交叉核对，存档标 CA，日期 2023-10-17 至 2023-11-07 |
+
+另用联网搜索工具检索 `site:ads.tiktok.com/business/creativecenter/topads/ "Ad caption" "coffee" "United States"`。把发现的官方详情网址交给联网脚本，未使用浏览器。程序实际读取了 [Neubrain 的 TikTok 官方页面](https://ads.tiktok.com/business/creativecenter/topads/7342315962610253825/pc/en)，核对美国地区、发布者、广告 ID 和正文。该轮 Facebook 仍为 Crush 公开存档。企业软件另查到 [Base CRM](https://trycrush.ai/ad-library/ad/4142403592677891) 和 [Zoho](https://trycrush.ai/ad-library/ad/1277071524314594) 的 Facebook 存档，不推断美国定向。
+
+## 未通过的来源与修复
+
+- Meta 官方广告库的直接网页请求返回 HTTP 403，TikTok 榜单的静态页面未提供广告卡片。上述 Facebook 结果未在 Meta 原站复核。官方来源限定下，缺失结果保持为空。
+- 鞋类首次复测时，存档标题和双语署名有差异，转入 SocialPeta 列表。列表线索未作为单条广告验收。修正后用页面规范地址、署名和标题核对来源，再按 shoes 独立实跑通过。另一条没有清晰正文，仍排除。
+- 隔离测试最初移除了运行环境必需的 CA 证书路径，TLS 校验失败。改为仅保留系统 CA 信任路径与获准的网络出口，保持证书校验开启。重新执行通过。
+- Scavio 两种公开包适配器保留，测试了预览及离线处理，未调用真实付费接口。无浏览器查询没有读取广告密钥或借用登录会话。
+
+## 怎么复测
+
+以下命令在解压后的源码目录运行。必须选择新的输出目录。第三方开放程度和索引内容随时间变化，复测没有匹配样本时会报缺口。未授权联网时不要加 `--execute`。需要获准的出站代理时可追加 `--proxy`，详见 SECURITY.md。
+
+```sh
+python tests/run_tests.py
+python tests/live_lookup.py --execute --term coffee --country MY --out lookup-coffee
+python tests/live_lookup.py --execute --term shoes --country CA --out lookup-shoes
+```
+
+用 `--root` 指定安装后的技能目录可测试安装副本。用 `--links found.urls` 增加宿主搜索发现的单条地址。两项均可省略。测试程序清空子进程的凭据环境，将用户目录和 PATH 指向空目录，使用 Python 隔离模式，拒绝启动外部程序、浏览器组件、密钥库和付费适配器，同时拒绝发送含 Cookie、Authorization 等凭据的 HTTP 请求。验收检查各平台是否均有署名、来源、匹配词与短摘。单纯搜到关键词、仅有网页标题或列表卡片不会过关。行业相关性仍需 AI 核对。
+
+离线自动回归包含 29 项历史检查、311 项 unittest 及两组各 22 项独立检查，共 384 项。新增 23 项检查覆盖自动换来源、跨市场、来源冲突、断网、限流、路径约束、名单校验和结果隔离。实网记录单算，不属于这 384 项。
+
+---
+
+# v3.5.0 免密钥查询验收
+
+2026-12-22，在隔离目录取消设置 Scavio 和 Meta 的环境变量。运行时不需要密钥、广告账户或另装网页驱动。需要能搜索和使用交互浏览器的 AI 才能完成整条发现流程。联网页面会变，复测应换用当天实际命中的广告，不用旧编号顶替现场查询。
+
+## 现场记录
+
+试查问题为“帮我查美国卖咖啡的同行在 Facebook 和 TikTok 上打了什么广告”。地区是搜索范围。每条按实际商品二次判断。
+
+| 来源 | 实际观察 | 处理 |
+|---|---|---|
+| Facebook 官方广告库 | 普通 HTTP 请求返回 403。宿主浏览器在美国筛选 Facebook 版位及在投状态，加载了 28 张卡片。逐条打开 [Starbucks](https://www.facebook.com/ads/library/?id=1492181746106216) 和 [Nespresso](https://www.facebook.com/ads/library/?id=2269144500533982) 详情 | 浏览器提供可见文字与筛选记录，程序核对编号、原文和发布者。咖啡机按相邻品处理。28 不是有效样本量 |
+| TikTok 官方 Top Ads | 仪表盘同词返回的[驾照广告](https://ads.tiktok.com/business/creativecenter/topads/7709776215393320980/pc/en)不相关。用公开站内检索找到 [Neubrain](https://ads.tiktok.com/business/creativecenter/topads/7342315962610253825/pc/en)，程序联网读两个详情 | 前者因正文和广告主均不匹配排除。后者正文、品牌、编号、单一地区匹配。未认定仍在投或出现在默认时间窗口 |
+| 公开存档 | 分别按 coffee、CRM 检索，打开并核对第三方存档的 Facebook 标识与 Meta 编号。包括 [Blackout Coffee](https://trycrush.ai/ad-library/ad/675848632125409)、[Base CRM](https://trycrush.ai/ad-library/ad/4142403592677891) 和 [Zoho](https://trycrush.ai/ad-library/ad/1277071524314594) | 独立存档未证实目标市场，保留参考。只查这一路应返回 2 |
+| 家具 | TikTok [沙发床](https://ads.tiktok.com/business/creativecenter/topads/7720305448616247303/pc/en)折叠了地区。另两条没有可核验发布者 | 不纳入美国同行结果 |
+
+官方检索得到三条有原文的候选，复核后采用两条。将 ads.json 交给 `run --task copy`，由 AI 完成业务归类、译意与风险分析，报告生成和复验通过。本次只验文案，没有据此判断销量、成效或实际投放定向。测试不含余额扣费。Scavio 的两种接口仅做预览与离线模拟。
+
+## 复测
+
+1. 在项目外选择全新目录。依照[公开查询](references/sources.md)让 AI 亲自操作页面，记录本次看到的有效卡片。确认结果页地区、搜索词、版位和详情编号相同。
+2. 用 `find --country US --term coffee --browser browser.private.json --tiktok 当天发现的编号 --out lookup`（入口为 `python scripts/teardown.py`）。比较 status.json 的 counts、checks 和 references。把无关词、相邻商品及缺市场样本保留在各自范围。没有官方详情时不得报成功。
+3. 用 `run --task copy` 补齐筛选与译文，检查报告里只出现真正符合目标的编号。若要复现公开存档检索，单独使用 `--archive`。不要将浏览器记录、用户工作区和原广告素材提交至仓库。
+4. `python tests/run_tests.py` 离线回归包含 29 项旧版检查、288 项 unittest、两组各 22 项独立检查，共 361 项，无跳过。25 个新增用例覆盖双平台合并、噪声、日期、换区、异常链接、地区冲突、限流、重复编号和凭据隔离。测试使用虚构输入，现场结果另计。
+
+---
+
+# v3.4.3 验收记录
+
+2026-12-22，在 Linux 隔离目录执行，Python 3.12.16，FFmpeg 与 FFprobe 7.1.6。没有操作投放账户、提交表单或使用付费查询。
+
+## 真实材料
+
+| 案例 | 执行结果 | 限制 |
+|---|---|---|
+| [咖啡试饮](https://ads.tiktok.com/business/creativecenter/topads/7360523332113055752/pc/en) | 从 URL 和文件两种入口跑通。查看 10 帧与封面，听前 8 秒，核对分类页文字与页脚。三稿、六项建议、证据和报告复验通过 | 页面署名只认单例，不视为注册主体调查或独立性证明 |
+| [沙发](https://ads.tiktok.com/business/creativecenter/topads/7720305448616247303/pc/en) | 10 帧与封面，听前 8 秒，沙发分类页文字可读 | 未核对实际首屏布局与具体型号 |
+| [旅行收纳](https://ads.tiktok.com/business/creativecenter/topads/7656970334503534599/pc/en) | 10 帧与封面，本机 tiny.en 模型生成 8 段带时间点的草稿，回听到 25.3 秒，发现品牌与结尾引导误识别 | 商品页 HTTP 404，保留失败，只验收素材范围 |
+| [LinkedIn 公开存档](https://demandgap.com/linkedin-ads-examples) | 读取并查看 Foleon、Kaspr、Cognism 三张广告图，核对存档广告编号和文字。分别运行单图与关联广告主的素材报告 | 官方入口及抽查的详情返回 404，仅验证第三方公开存档路径，未验证官方在线检索 |
+| 关联品牌 | 对照 [Cognism 的公司沿革](https://www.cognism.com/about-us) 和 [Kaspr 的企业介绍](https://www.kaspr.io/careers)，将广告 654076404 与 446905036 的主体依据写入输入。检查两条归入同一集团 | 由复核人读来源、填同一集团编号，程序检查并归并。不能自动判断全球所有企业的股权关系 |
+
+[咖啡实跑报告](examples/coffee-live-report.md) 由正式命令生成。图片、音频、长文案、机器转写和工作目录不随源码发布。三条 TikTok 广告是历史个案，不能推断仍在投。
+
+## 复跑方法
+
+在确认有权访问和保存上述材料的环境运行。FFmpeg、FFprobe 需已安装。每批用新目录，按 NEXT.md 逐步填写并重跑原命令。`run` 不会代替复核人编写看图或听音结论。
+
+```sh
+python scripts/teardown.py run --url "https://ads.tiktok.com/business/creativecenter/topads/7360523332113055752/pc/en" --product "coffee taster packs" --fetch --out coffee
+python scripts/teardown.py run --url "https://ads.tiktok.com/business/creativecenter/topads/7656970334503534599/pc/en" --task media --fetch --model /path/to/ggml-tiny.en.bin --language en --out travel
+python tests/live_linkedin.py
+python tests/live_linkedin.py --execute --out archived.json
+python scripts/teardown.py run --input archived.json --task media --fetch --out archived-case
+```
+
+- 转写使用可选的 pywhispercpp 和可信本地 GGML 模型。模型自行准备，不随包下载。仅核实本次 GGML 路径。旧版 Whisper 命令行的 .pt 路径未在本轮实测。
+- LinkedIn 存档检查默认只预览，获准后加 `--execute`。默认 Foleon 广告 ID 1071486674。可用 `--id 654076404` 和 `--id 446905036` 分别复跑其他两个样本，使用不同输出文件。存档只支持页面当时公开显示的条目，变动时停止。网络需要可信出站代理时，存档脚本用 `--proxy`，run 按厂商逐个授权 `--proxy-host`，见 SECURITY.md。
+- Scavio 本机可用性检查运行 `python scripts/scavio.py --check-key`。若本机已通过 keyring 管理服务名 scavio 的授权项，可增加 `--keyring-account 账户名`。检查和预览不请求付费接口。本轮本机无可读密钥，适配器读取、失败保护、续页和扣费只做模拟回归，未证明真实联网和账单可用。
+
+## 回归检查
+
+`python tests/run_tests.py` 的 29 项历史检查、263 项 unittest 和两套各 22 项独立检查，共 336 项全部通过，无跳过。联网记录单独统计。用实际咖啡材料逐项去掉视频实看、回听、落地页、主体依据、素材测试建议，五次都只能生成缺项结果。另测了修改最终证据或报告后复验失败。校验器核对已填写的结构、时间范围、引用与文件一致性，不能证明执行者如实描述所见所闻。
+
+以下为旧版本历史记录。
+
+---
+# v3.4.2 验收记录
+
+2026-12-22，Linux、Python 3.12.16、FFmpeg 与 FFprobe 7.1.6。独立临时目录，未投放广告、下单、提交表单或调用付费接口。
+
+## 真实广告复查
+
+这是三个公开历史案例。每条均核对广告 ID、发布者、摘录和页面所列链接，按广告对应播放器取视频和封面。每段查看 10 帧，并回听开头 5 秒。页面只核可读取的文字，未验证屏幕布局和实际结账。
+
+| 案例和官方详情 | 视频时长 | 实看与回听 | 落地页 |
+|---|---:|---|---|
+| [咖啡试饮](https://ads.tiktok.com/business/creativecenter/topads/7360523332113055752/pc/en) | 22.17 秒 | 采摘、豆子与举杯，前五秒有节奏配乐 | 试饮组合分类可读，不同商品的评分不同 |
+| [沙发](https://ads.tiktok.com/business/creativecenter/topads/7720305448616247303/pc/en) | 18.06 秒 | 从持杯人物切到客厅全景，先是重音后有键盘声 | 沙发分类页可读，未确定具体型号 |
+| [旅行收纳](https://ads.tiktok.com/business/creativecenter/topads/7656970334503534599/pc/en) | 25.33 秒 | 先压旅行箱，再演示收纳袋，英语口播提到行李费 | 商品页 HTTP 404，记为失败，没有作为成功证据 |
+
+- 内容取自真实广告，未推断广告仍在投、市场份额或转化表现。三条的快速统计均为状态待核。每条的封面只记一次，不算独立图广告。
+- [咖啡案例完整输出](examples/coffee-live-report.md) 经过 analyze、素材准备、实际复核、finalize、verify。包含原文短摘、译意、三版原创稿和六项投放建议。另两条只做素材报告，不做跨行业排名或共性推断。
+- 缺失实看记录的反向检查只产出 partial.md 和 validation.json。真实收纳商品页访问失败使该批素材准备返回 2。其他已核素材保留，不能因此宣称所有页面均成功。
+
+## 免费复跑
+
+先预览将访问的公开详情。确认有权读取对应页面、视频及封面后再执行第二条。输出路径必须尚不存在。脚本会访问详情、对应的媒体 CDN 与品牌网站，需 FFmpeg、FFprobe。
+
+```sh
+python tests/live_media.py
+python tests/live_media.py --execute --out coffee-check
+```
+
+打开 `coffee-check/review/captures.json`，核对状态、原视频、帧图、音轨和页面。复核表默认空白，实际查看后自行填写。复跑可能因地区、链接失效或页面改版失败。在仅可通过可信代理访问的环境中按 [网络说明](SECURITY.md) 逐个授权 `--proxy-host`。另可用 `python tests/live_smoke.py --execute` 仅核三条详情。网络检查与自动回归单独统计。
+
+## 安装与回归
+
+`python tests/run_tests.py` 共 317 项。29 项历史检查、244 项 unittest 和两套各 22 项独立检查。本轮无跳过。新增 14 项覆盖 README 安装命令、从已安装副本自检、预览、旧快照日期口径、播放器与广告匹配、过期详情和只取到封面的情况。
+
+本地安装从解压目录运行。`python scripts/install.py --agent codex --check` 会从安装位置自检并在临时目录演示。另可使用 `npx --yes skills add . -a codex -g -y --copy`。远程仓库本轮查询返回 404，不能确认远程安装。未在 Windows 图形客户端实机验证。Scavio 翻页与用量控制只有模拟回归，未配置付费密钥。没有将这些项目归入实测通过。
+
+---
+
+
+# v3.4.1 验收记录
+
+2026-12-22，Linux、Python 3.12.16、FFmpeg / FFprobe 7.1.6、Node 24.24.0。测试使用独立目录，不修改正式账户。
+
+## 离线回归
+
+`python tests/run_tests.py` 依次运行 29 项历史检查、230 项 unittest、两套各 22 项独立检查，共 303 项。3.4.0 已有 287 项，本次新增 16 项在 `tests/test_v341.py`。缺少可选工具时要核对跳过数。自动化 CI 的平台矩阵不代表所有客户端均做过实机测试。
+
+- 旧表与快照复算、去重和时长分母。虚构样本 tests/market_rows.json 中哥伦比亚有 2 组日期可用，中位数 79 天，秘鲁有 2 组，中位数 39.5 天。两地均无已复核目标组。缺失观察日的旧表保留原文件天数，禁止推定在投。
+- 提取多版、轮播与单一字段原文。行业词冲突、目录、抽检、隔离、关联主体、季节、统计与排名限制。旧稿只做提示，正式交付验证编号、译意、稿件、六项建议、原始文件和报告改动。
+- 付费接口用模拟响应验证换页、计费异常、恢复、低增量、重复与中断保护。真实付费额度、线上续页、服务商费率及 Whisper 识别质量未经本轮验证。
+
+## 公开网络验证
+
+`python tests/live_smoke.py` 先预览。获准后加 `--execute`，只访问三条已经列在 [来源说明](NOTICE.md) 中的 TikTok Top Ads 公开详情。仅在受控环境依赖可信出站代理时再加 `--proxy`。网络检查独立执行，不计入 303 项。来源变化时返回非零并提示复查。
+
+| 公开广告 ID | 本次详情字段核对 | 关联页面实测 |
+|---|---|---|
+| 7360523332113055752 | 咖啡，ID、品牌及历史短摘一致 | 试饮商品分类页可读 |
+| 7720305448616247303 | 家具，ID、品牌及历史短摘一致 | 沙发分类页可读，具体型号仍需核实 |
+| 7656970334503534599 | 旅行收纳，ID、品牌及历史短摘一致 | 对应商品地址返回 HTTP 404，记录为不可用 |
+
+移除追踪参数后通过素材工具访问上述三页。静态页面可读取不等于首屏、按钮和成交已核。三条文案另走文案验收，不涉及跨行业共性、当前投放状态或投放效果。
+
+媒体另以 [W3C PNG](https://www.w3.org/Icons/w3c_home.png) 和 [MDN 公开 MP4](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4) 验证下载、格式检测和抽帧。测试视频约 5 秒，提取 10 帧。未下载上述三条广告的视频，未把测试素材记入广告证据。包内不含响应全文、客户文件、临时采集数据或密钥。
+
+## 复现发布
+
+```sh
+python scripts/build_release.py --out source.zip
+python scripts/build_release.py --runtime --out install.zip
+```
+
+两个命令都会运行完整离线套件，核对文件白名单、示例、ZIP 校验、安装、doctor、demo 和版权说明。安装包排除开发文件。升级复核要检查旧版备份、自定义文件与版本元数据，另从源码包重新打包并对比字节。旧版变更与历史测试范围见 [更新记录](CHANGELOG.md)。
