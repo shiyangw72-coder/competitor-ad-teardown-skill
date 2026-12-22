@@ -70,7 +70,9 @@ def rows_for(data, mode, requested):
 
 def save(path, data):
     """Commit a whole JSON page set. Never truncate the previous checkpoint."""
-    with tempfile.NamedTemporaryFile(mode="w",dir=path.parent,delete=False,encoding="utf-8") as tmp:
+    # The private handoff checks the exact bytes of the public export on any OS.
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False,
+                                     encoding="utf-8", newline="\n") as tmp:
         temp = Path(tmp.name)
         try:
             json.dump(data,tmp,ensure_ascii=False,indent=2,allow_nan=False)
