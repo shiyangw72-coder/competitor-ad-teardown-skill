@@ -50,8 +50,14 @@ class Selection(unittest.TestCase):
 
     def test_fallback_only_if_no_https_setting(self):
         self.assertEqual(self.pick(https_proxy="unknown://invalid",ALL_PROXY="http://proxy.example").issue,"unsupported_scheme")
-        self.assertEqual(self.pick(https_proxy="https://proxy.example",HTTPS_PROXY="http://other.example").protocol,"https")
+        self.assertEqual(self.pick(https_proxy="https://proxy.example",ALL_PROXY="http://other.example").protocol,"https")
         self.assertEqual(self.pick(ALL_PROXY="socks5h://proxy.example",no_proxy=".adsrepository.com").kind,"no_proxy")
+
+    def test_lowercase_wins_in_case_sensitive_environment(self):
+        # Windows folds names in os.environ. A plain dict models distinct POSIX keys.
+        env = {"https_proxy": "https://proxy.example", "HTTPS_PROXY": "http://other.example"}
+        with patch.object(egress.os, "environ", env):
+            self.assertEqual(egress.select(SITE).protocol, "https")
 
     def test_bad_settings_never_connect(self):
         for bad in ["proxy.example","http://proxy.example:0","http://bad%2fname:90","http://u@pw@a:80",
