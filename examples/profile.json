@@ -1,0 +1,11 @@
+{
+  "product": "工业水泵采购",
+  "include": ["industrial pumps", "centrifugal pump", "bombas industriales", "工业水泵"],
+  "adjacent": ["pump repair", "reparación de bombas"],
+  "exclude": ["soap dispenser", "bicycle pump", "inflador de bicicleta"],
+  "seasonal": ["winter sale", "navidad", "年末促销"],
+  "aliases": {},
+  "facts": {},
+  "goal_groups": 30,
+  "goal_brands": 5
+}
