@@ -1,0 +1,6 @@
+version: "3.7.1"
+name: "competitor-ad-teardown"
+title: "同行广告反推"
+description: "支持无浏览器免密钥查询 Facebook 和 TikTok 公开同行广告，展示可回查的真实文案短摘、译文和出处，分析创意、市场及历史变化，生成原创方案。"
+category: "Work and knowledge"
+include_in_prompt: true
