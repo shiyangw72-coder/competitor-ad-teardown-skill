@@ -1,0 +1,132 @@
+[
+  {
+    "id": "51",
+    "publisher": "Casa Arce",
+    "body": "Cestas de mimbre al por mayor. Pide nuestro catálogo por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2026-08-05",
+    "is_active": true,
+    "page_id": "P1",
+    "link_url": "https://casa-arce.example/catalogo",
+    "country": "CO",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  },
+  {
+    "id": "51",
+    "publisher": "Casa Arce",
+    "body": "Cestas de mimbre al por mayor. Pide nuestro catálogo por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2026-08-05",
+    "is_active": true,
+    "page_id": "P1",
+    "link_url": "https://casa-arce.example/catalogo",
+    "country": "CO",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  },
+  {
+    "id": "51",
+    "publisher": "Casa Arce",
+    "body": "Cestas de mimbre al por mayor. Pide nuestro catálogo por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2026-08-05",
+    "is_active": true,
+    "page_id": "P1",
+    "link_url": "https://casa-arce.example/catalogo",
+    "country": "CO",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  },
+  {
+    "id": "52",
+    "publisher": "Casa Arce Mayoristas",
+    "body": "¿Tienda de decoración? Solicita el catálogo de cestas de mimbre por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2026-12-03",
+    "is_active": true,
+    "page_id": "P2",
+    "link_url": "https://casa-arce.example/catalogo",
+    "country": "CO",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  },
+  {
+    "id": "53",
+    "publisher": "Mercado Hogar",
+    "body": "Cestas de mimbre para tu hogar. {{product.name}}",
+    "media_type": "catalog_ad",
+    "start_date": "2025-03-05",
+    "is_active": true,
+    "country": "CO",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2C"
+  },
+  {
+    "id": "54",
+    "publisher": "Tejidos Luna",
+    "body": "Mayoristas de mimbre. Pedido por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2025-05-05",
+    "is_active": false,
+    "country": "CO",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  },
+  {
+    "id": "83",
+    "publisher": "Tejidos Alba",
+    "body": "Cestas de mimbre para tiendas. Cotiza por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2026-11-10",
+    "is_active": true,
+    "page_id": "PE1",
+    "country": "PE",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  },
+  {
+    "id": "84",
+    "publisher": "Nido Comercio",
+    "body": "¿Eres distribuidor? Pide precios por volumen para cestas de mimbre por WhatsApp.",
+    "media_type": "image",
+    "start_date": "2026-11-15",
+    "is_active": true,
+    "page_id": "PE2",
+    "country": "PE",
+    "platform": "simulated",
+    "languages": [
+      "es"
+    ],
+    "observed_at": "2026-12-22",
+    "seller": "B2B"
+  }
+]
