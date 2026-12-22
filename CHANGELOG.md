@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.2 · 2026-12-22
+
+- CI 与 Windows 兼容性修复。Ubuntu 固定为 24.04，保留 Python 3.9、3.12、3.13 三个版本，更新 checkout 和 setup-python。分别测试代理变量的回退规则和大小写优先级。Scavio 导出统一使用 LF，素材复核兼容旧版 Windows 的 CRLF，并继续拒绝内容不符的文件。
+- 许可证修复。LICENSE 仅保留 GNU 官方 AGPL-3.0 全文。中英文版权、原项目、修改与源代码提供要求移入 NOTICE.md，统一两份 README 的许可说明。新增许可全文和项目声明回归检查。
+
 ## 3.7.1 · 2026-12-22
 
 - 免费市场查询自动沿用宿主批准的网络配置，支持 HTTP、HTTPS 和 SOCKS5 系列代理及已有的代理认证。遇拒绝或限流停止该站，不切换出口。
@@ -141,7 +146,7 @@
 - 样本清洗：目录/动态模板广告剔除天数统计、广告语言构成、卖家类型分堆、噪声人工抽检、声音转写兜底。
 
 ## 1.5.0
-- 新增 LICENSE（MIT 全文）、CHANGELOG、.gitignore 与虚构示例报告 `examples/example-report.md`。
+- 新增 LICENSE、CHANGELOG、.gitignore 与虚构示例报告 `examples/example-report.md`。
 - 报告模板补齐噪声率、查询成本、证据分级、角度评分、失败样本、季节时点。
 - 修 `normalize_ads.py`：停投天数按结束日期算、无文案无标题不误合并、CTA 对象形状、偶数中位数、未来日期不为负。
 - 修 `install.py` 防误删源文件；`extract_frames.py` 无 ffmpeg 明确报错。
