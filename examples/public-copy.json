@@ -1,0 +1,111 @@
+[
+  {
+    "id": "7360523332113055752",
+    "platform": "tiktok",
+    "publisher": "ciscos_coffee",
+    "country": "AU",
+    "body": "Coffee Taster Packs rated 5/5.",
+    "observed_at": "2026-12-22",
+    "source_type": "top_ads",
+    "source_url": "https://ads.tiktok.com/business/creativecenter/topads/7360523332113055752/pc/en",
+    "source_checked": true,
+    "is_active": null,
+    "media_type": "video",
+    "segment": "Non-alcoholic Beverages",
+    "evidence_basis": "visible_text",
+    "is_excerpt": true,
+    "languages": [
+      "en"
+    ],
+    "reference_only": true,
+    "review": {
+      "excerpt": "Coffee Taster Packs rated 5/5.",
+      "translation": "咖啡试饮组合获评 5 分（满分 5 分）。",
+      "structure": "用评分降低顾客试新口味的顾虑。",
+      "change": "先讲试饮场景。没有评分来源就删掉分数。",
+      "draft": "第一次选豆，先从你平时喜欢的味道开始。"
+    }
+  },
+  {
+    "id": "7720305448616247303",
+    "platform": "tiktok",
+    "publisher": "cozey",
+    "country": "??",
+    "body": "hidden storage and washable covers.",
+    "observed_at": "2026-12-22",
+    "source_type": "top_ads",
+    "source_url": "https://ads.tiktok.com/business/creativecenter/topads/7720305448616247303/pc/en?rid=l4em5nncsaf",
+    "source_checked": true,
+    "is_active": null,
+    "media_type": "video",
+    "segment": "Furniture",
+    "evidence_basis": "visible_text",
+    "is_excerpt": true,
+    "languages": [
+      "en"
+    ],
+    "reference_only": true,
+    "review": {
+      "excerpt": "hidden storage and washable covers.",
+      "translation": "隐藏式收纳和可清洗的外套。",
+      "structure": "把两项功能放到临睡前的使用场景里。",
+      "change": "借场景切换。仅展示自家实物能实现的动作。",
+      "draft": "客人留宿时，你会怎样安排客厅？看看这套布置。"
+    }
+  },
+  {
+    "id": "7656970334503534599",
+    "platform": "tiktok",
+    "publisher": "vaycay",
+    "country": "??",
+    "body": "Pack More, Pay Less!",
+    "observed_at": "2026-12-22",
+    "source_type": "top_ads",
+    "source_url": "https://ads.tiktok.com/business/creativecenter/topads/7656970334503534599/pc/en",
+    "source_checked": true,
+    "is_active": null,
+    "media_type": "video",
+    "segment": "Storage Products",
+    "evidence_basis": "visible_text",
+    "is_excerpt": true,
+    "languages": [
+      "en"
+    ],
+    "reference_only": true,
+    "review": {
+      "excerpt": "Pack More, Pay Less!",
+      "translation": "多装一些，少付一些。",
+      "structure": "两个短句形成鲜明对照。",
+      "change": "保留节奏，去掉没有证据的费用承诺。",
+      "draft": "先分好，再装箱。看看你的旅行清单怎么收。"
+    }
+  },
+  {
+    "id": "7628643254204448788",
+    "platform": "tiktok",
+    "publisher": "",
+    "country": "??",
+    "body": "Персональна іспанська в BeBest щоб почати спілкуватись впевнено",
+    "observed_at": "2026-12-22",
+    "source_type": "top_ads",
+    "source_url": "https://ads.tiktok.com/business/creativecenter/topads/7628643254204448788/pc/en?countryCode=US&period=30",
+    "source_checked": true,
+    "is_active": null,
+    "media_type": "video",
+    "segment": "Language Training",
+    "evidence_basis": "visible_text",
+    "is_excerpt": true,
+    "reference_only": true,
+    "languages": [
+      "uk"
+    ],
+    "review": {
+      "excerpt": "Персональна іспанська в BeBest щоб почати спілкуватись впевнено",
+      "translation": "在 BeBest 个性化学西班牙语，开始自信地与人交流。",
+      "structure": "把学习方式和学员想完成的交流任务连起来。",
+      "weakness": "广告主栏未披露。正文提到 BeBest，不能由此认定它是 App，也无法确认投放地区。",
+      "change": "把抽象信心换成可以表演的对话场景。",
+      "draft": "下一次旅行，你想自己开口点哪道菜？先练这一段对话。"
+    }
+  }
+]
