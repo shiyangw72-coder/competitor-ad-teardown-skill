@@ -5,6 +5,7 @@ import json
 import re
 import normalize_ads as n
 import evidence
+import performance
 import research
 import inspect_assets as assets
 from inspect_assets import real,sha
@@ -48,6 +49,9 @@ def initialize(run,task):
     if task=="full":
         plan["drafts"]=[dict(ref="",**dict.fromkeys(DRAFT,"")) for _ in range(3)]
         plan["advice"]={k:dict.fromkeys(fields,"") for k,(_,fields) in SECTIONS.items()}
+        metrics=research.read(run/"sampling.json")["profile"].get("metrics")
+        for key,values in performance.template(metrics).items():
+            plan["advice"][key].update(values)
         plan["subjects"]={c["ref"]:dict(name="",quote="") for c in plan["copies"] if not any(
             r["target"] and r["verified_entity"] and evidence.code(r)==c["ref"] for r in snap["observations"])}
     if task=="market":
@@ -57,6 +61,53 @@ def initialize(run,task):
 def source(a):
     number,name=a["origin"].split("-",1)
     return f'文件 {number} · {name} · 第 {a["row"]} 条 · {a["platform"]} / {a["country"]} · ID {a["id"] or "未披露"} · {a["observed_at"] or "未知"}'
+
+def campaign(plan,copied,cfg):
+    """Shared draft, budget and six-section checks for both evidence levels."""
+    errors=[]
+    lines=[]
+    def need(ok,msg):
+        if not ok:
+            errors.append(msg)
+    def required(obj,fields,label,minlen=2):
+        for k in fields:
+            need(real(obj.get(k),minlen),label+" 缺少有效内容 "+k)
+    drafts=plan.get("drafts",[])
+    need(3<=len(drafts)<=5,"需要3至5版原创稿")
+    bodies=set()
+    hypotheses=set()
+    lines+=["## 原创测试稿",""]
+    for idx,d in enumerate(drafts,1):
+        ref=d.get("ref","")
+        label=f"第 {idx} 稿"
+        required(d,DRAFT,label)
+        need(ref in copied,label+" 缺少本次选用的文案编号")
+        body=research.fold(d.get("body",""))
+        hyp=research.fold(d.get("hypothesis",""))
+        need(len(body)>=6 and body not in bodies and hyp not in hypotheses,label+" 正文与验证假设须有区别")
+        bodies.add(body)
+        hypotheses.add(hyp)
+        for k in ("hook","body","title","description","cta"):
+            field=d.get(k,"")
+            compact=research.fold(field)
+            if any((compact and compact==research.fold(t["text"]) and k=="body") or
+                    (len(research.fold(t["text"]))>=16 and research.fold(t["text"]) in compact)
+                    for a in copied.values() for t in n.text_slots(a)):
+                errors.append(label+" 疑似照抄同行")
+            for value in sorted(cfg.get("facts",{}).values(),key=len,reverse=True):
+                field=field.replace(value," ")
+            need(not PROMISE.search(field),label+" 有未确认的数字、时间或商业承诺 "+k)
+        lines+=[f'### {label} · {n.md(ref)}',""]+[f'- {cn}　{n.md(d.get(k))}' for k,cn in DRAFT.items()]+[""]
+    lines+=["## 投放建议（仅供测试，未操作账户）",""]
+    values=[]
+    for section,(cn,fields) in SECTIONS.items():
+        data=plan.get("advice",{}).get(section,{})
+        required(data,fields,cn,4)
+        values.extend(research.fold(data.get(k,"")) for k in fields)
+        lines+=["### "+cn,""]+["- "+label+"　"+n.md(data.get(k)) for k,label in fields.items()]+[""]
+    errors.extend(performance.validate(plan.get("advice",{}),cfg.get("metrics")))
+    need(len(values)==len(set(values)),"建议子项重复，请按各项分别说明")
+    return errors,lines
 
 def check(run,plan,captures=None,reviews=None):
     snap=research.read(run/"snapshot.json")
@@ -266,43 +317,9 @@ def check(run,plan,captures=None,reviews=None):
                f'实看独立图片 {counts["image"]}、视频封面 {counts["cover"]}、视频 {counts["video"]}，回听 {counts["listened"]}，核页 {counts["landing"]}。'
                "未列出的素材和页面均未核。",""]
     if task=="full":
-        drafts=plan.get("drafts",[])
-        need(3<=len(drafts)<=5,"需要3至5版原创稿")
-        bodies=set()
-        hypotheses=set()
-        lines+=["## 原创测试稿",""]
-        for idx,d in enumerate(drafts,1):
-            ref=d.get("ref","")
-            label=f"第 {idx} 稿"
-            required(d,DRAFT,label)
-            need(ref in copied,label+" 缺少本次选用的文案编号")
-            body=research.fold(d.get("body",""))
-            hyp=research.fold(d.get("hypothesis",""))
-            need(len(body)>=6 and body not in bodies and hyp not in hypotheses,label+" 正文与验证假设须有区别")
-            bodies.add(body)
-            hypotheses.add(hyp)
-            for k in ("hook","body","title","description","cta"):
-                field=d.get(k,"")
-                compact=research.fold(field)
-                if any((compact and compact==research.fold(t["text"]) and k=="body") or
-                        (len(research.fold(t["text"]))>=16 and research.fold(t["text"]) in compact)
-                        for a in copied.values() for t in n.text_slots(a)):
-                    errors.append(label+" 疑似照抄同行")
-                for value in sorted(cfg.get("facts",{}).values(),key=len,reverse=True):
-                    field=field.replace(value," ")
-                need(not PROMISE.search(field),label+" 有未确认的数字、时间或商业承诺 "+k)
-            lines+=[f'### {label} · {n.md(ref)}',""]+[f'- {cn}　{n.md(d.get(k))}' for k,cn in DRAFT.items()]+[""]
-        lines+=["## 投放建议（仅供测试，未操作账户）",""]
-        values=[]
-        for section,(cn,fields) in SECTIONS.items():
-            data=plan.get("advice",{}).get(section,{})
-            required(data,fields,cn,4)
-            values.extend(research.fold(data.get(k,"")) for k in fields)
-            lines+=["### "+cn,""]+["- "+label+"　"+n.md(data.get(k)) for k,label in fields.items()]+[""]
-        cost=plan.get("advice",{}).get("budget",{}).get("cost_limit","")
-        need(re.search(r"\d|[×*/=÷≤]|乘以|除以|times|divided by|multiplicad|porcentaje",cost,re.I),
-             "成本上限缺少金额或计算公式")
-        need(len(values)==len(set(values)),"建议子项重复，请按各项分别说明")
+        problems,sections=campaign(plan,copied,cfg)
+        errors.extend(problems)
+        lines.extend(sections)
     errors.extend(risks(n.dump(plan)))
     if cfg.get("facts") and task=="full":
         lines+=["","## 本次业务方确认的承诺与出处",""]+["- "+n.md(k)+"　"+n.md(v) for k,v in cfg["facts"].items()]
@@ -316,6 +333,8 @@ def check(run,plan,captures=None,reviews=None):
         if owners:
             lines+=["","### "+("Advertiser evidence" if lang=="en" else "Evidencia del anunciante")]+[
                 "- "+n.md(" · ".join(x)) for x in owners]
+    if task=="full" and cfg.get("metrics") is not None:
+        lines.extend(performance.summary(cfg["metrics"],performance.compute(cfg["metrics"]),lang))
     return list(dict.fromkeys(errors)),lines,dict(counts)
 
 def finalize(run,plan,out,captures=None,reviews=None):
@@ -414,12 +433,18 @@ def commands(modes):
 
 def verify(folder):
     data=research.read(folder/"validation.json")
-    path=folder/"report.md"
+    filename="strategy.md" if data.get("scope")=="strategy" else "report.md"
+    path=folder/filename
     ok=(data["passed"] is True and not data["issues"] and data["file"]==path.name
         and path.is_file() and not path.is_symlink() and data["sha256"]==sha(path))
+    if ok and data.get("scope")=="strategy" and not data.get("evidence_sha256"):
+        ok=False
     if ok and ("evidence_sha256" in data or (folder/"evidence.json").exists()):
         proof=folder/"evidence.json"
         ok=proof.is_file() and not proof.is_symlink() and data.get("evidence_sha256")==sha(proof)
+    if ok and data.get("scope")=="strategy" and (folder.parent/"plan.json").exists():
+        plan=folder.parent/"plan.json"
+        ok=not plan.is_symlink() and data.get("plan_sha256")==sha(plan)
     print("Consistent" if ok else "Incomplete or changed")
     return 0 if ok else 2
 
