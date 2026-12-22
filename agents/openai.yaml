@@ -1,0 +1,4 @@
+interface:
+  display_name: "同行广告反推"
+  short_description: "无浏览器也能免密钥查 Facebook 和 TikTok 同行广告，给出原文短摘、译意和原链接"
+  default_prompt: "用 $competitor-ad-teardown 查找目标市场的 Facebook 和 TikTok 同行广告，给出真实原文短摘、翻译和出处。只用公开来源。"
