@@ -20,6 +20,8 @@ The original code and documentation are licensed under the [GNU Affero General P
 
 ## 第三方资料与来源 · Third-party notices
 
+扩展查询可读取 Sprites、WhatScales、PiPiADS 与 SocialPeta 的公开页面。项目不代表这些服务，不随安装包分发本轮查询结果。Extended search may read public pages from these independent services. Live search results are excluded from the release archives.
+
 第三方广告摘录、商标、平台页面和媒体素材的权利归各自权利人。示例仅供辨识和评论，未授予将这些广告用于投放的权利。
 
 Third-party excerpts, trademarks, platform pages and media are not relicensed by this project. The examples contain short quotations for identification and commentary only, not a license to reuse ads in campaigns. No endorsement or affiliation is implied.
@@ -49,3 +51,9 @@ Browser-free lookup also supports [PiPiADS advertiser archives](https://www.pipi
 [Ad Repository](https://www.adsrepository.com/terms-of-service) is an independent archive of observed placements. Its terms allow research and prohibit automated bulk scraping or republication of the entire archive without permission. Use only bounded, individual searches. No archive database or raw page is included. Observation does not certify targeting.
 
 [Media Ads Library](https://mediaadslibrary.com/facebook-ads) supplies some public Facebook advertising examples with listed placements and targeting. Its claims are attributed to the archive. The Meta backlink is supplied for verification and is not evidence that the script opened Meta. All brands, creative materials and advertising copy remain subject to their respective owners' rights.
+
+## Public collections in 3.10.0
+
+[BigSpy Facebook](https://bigspy.com/tools/facebook-ad-library) and [BigSpy TikTok](https://bigspy.com/tiktok-ad-library) supply optional public cards. Country labels belong to the archive. The [European advertiser benchmark](https://huggingface.co/datasets/bryanphandhy/meta-winning-ads-eu-reach-b2b-benchmark) by bryanphandhy is read on demand for advertiser leads. No dataset, media or live exports from those services are bundled. Two- and three-letter country codes are used for matching only.
+
+公开广告卡片与欧洲样本只按需联网读取，权利归原权利人。不得据此声称获得平台授权、掌握实际定向或确定投放效果。国家代码仅作匹配。
