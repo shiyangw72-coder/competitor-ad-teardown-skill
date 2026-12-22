@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
 
 
 def segments(data):
@@ -27,6 +28,16 @@ def segments(data):
     return result
 
 
+def timed(audio, data):
+    """Clip decoder padding to the actual PCM track. Silence is not a transcript."""
+    try:
+        with wave.open(str(audio),"rb") as wav:
+            end=wav.getnframes()/wav.getframerate()
+    except (wave.Error,EOFError) as e:
+        raise ValueError("Expected PCM WAV") from e
+    return segments([dict(s,end=min(end,s["end"])) for s in segments(data) if s["start"]<end])
+
+
 def local(audio, model, language=None):
     if model and model.suffix.lower()==".bin":
         if not model.is_file() or not audio.is_file() or audio.suffix.lower()!=".wav":
@@ -36,7 +47,7 @@ def local(audio, model, language=None):
             engine=Model(str(model.resolve()),n_threads=3,print_progress=False,print_realtime=False,
                          redirect_whispercpp_logs_to=None)
             parts=engine.transcribe(str(audio.resolve()),language=language or "auto")
-            return segments([dict(start=p.t0/100,end=p.t1/100,text=p.text) for p in parts
+            return timed(audio,[dict(start=p.t0/100,end=p.t1/100,text=p.text) for p in parts
                              if p.t1>p.t0 and p.text.strip()])
         except Exception:
             raise ValueError("Check pywhispercpp, local model and audio. No transcript confirmed.") from None
@@ -56,7 +67,7 @@ def local(audio, model, language=None):
         result=Path(td)/(audio.stem+".json")
         if run.returncode or not result.is_file():
             raise ValueError("No usable local transcript. Inspect audio and model compatibility.")
-        return segments(json.loads(result.read_text(encoding="utf-8-sig")))
+        return timed(audio,json.loads(result.read_text(encoding="utf-8-sig")))
 
 
 def main():
