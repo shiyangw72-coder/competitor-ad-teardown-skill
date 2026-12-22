@@ -35,7 +35,7 @@ python scripts/teardown.py lookup --term perfume --country BR --out case-br
 
 先读本批结果，仅在有必要并获准时用新目录做对照。可运行 `python scripts/teardown.py lookup --term "seguro auto" --country BR --out ../probe-br`，然后用另一个新目录复测原词和原国家。无须预先知道广告链接。两个平台共用一个第三方存档，遇到拒绝或连接失败会停止该站。常规市场查询沿用可信的 HTTPS_PROXY，未设置才看 ALL_PROXY，同时遵守 NO_PROXY，详见[网络说明](../SECURITY.md)。没有 Python 执行权限，或连命令也不能启动时，说明具体限制即可。
 
-读取每次的 diagnostic.json。http 指本次是否至少读到一处页面，每个平台具体看 checks 和 outcomes。search 的 hits 只表示一次初筛，不跨词相加。counts 下各平台的 matches 是核对详情后的候选条数。仅 peers.json 表示最终复核结果。build 应为 `3.7.1`。若未生成，检查是否误跑旧安装、目录是否已存在、命令是否启动及是否选了旧参考模式。请勿发送代理地址、密钥、Cookie 或环境变量。
+读取每次的 diagnostic.json。http 指本次是否至少读到一处页面，每个平台具体看 checks 和 outcomes。search 的 hits 只表示一次初筛，不跨词相加。counts 下各平台的 matches 是核对详情后的候选条数。仅 peers.json 表示最终复核结果。build 应为 `3.7.2`。若未生成，检查是否误跑旧安装、目录是否已存在、命令是否启动及是否选了旧参考模式。请勿发送代理地址、密钥、Cookie 或环境变量。
 
 network 只记录连接协议、是否配置了代理认证和格式校验结果。protocol 为 http、https、socks5 或 socks5h。none 表示未选定支持的协议，具体看 routes 和 issue。issue 可能是 unsupported_scheme（协议不受支持）、invalid_characters（字符非法）、path_or_query（含额外路径或参数）、host_or_port（地址格式或端口异常）、invalid_userinfo（认证信息格式异常）。authentication 仅表示解析到认证字段，不能用来证明认证成功。若结果是 tunnel_407，需要宿主处理认证。不要手工切换网络或向用户索取代理凭据。
 
