@@ -1,10 +1,10 @@
 # 同行广告反推 · Competitor Ad Teardown
 
-**v3.7.2**　[English](README.en.md) · [AGPL-3.0](LICENSE) · [快速上手](START.md)
+**v3.10.0**　[English](README.en.md) · [AGPL-3.0](LICENSE) · [快速上手](START.md)
 
 ## 装好后，直接说一句
 
-> 帮我查巴西卖香水的同行在 Facebook 和 TikTok 上投过哪些广告，给我原文、翻译和出处。
+> 帮我查巴西卖香水的同行在 Facebook 和 TikTok 上投过哪些广告，给我原文、翻译、出处、三版葡语改写和六项投放建议。
 
 换成任意产品、服务或品牌和市场即可。AI 会选当地关键词、核对详情、筛掉相邻产品，并标清哪些平台有结果。你不必提供广告编号。
 
@@ -42,15 +42,40 @@ npx skills add shiyangw72-coder/competitor-ad-teardown-skill
 
 有旧数据就说“先帮我统计这份旧表”。会立即给出去重、目录、状态和时长。不必填复核表。要完整反推，再加一句“看图片和视频，打开广告点进去的页面，给我三版改写和六项投放建议”。
 
+## 想一次看几十条广告
+
+> 用免费来源，查巴西课程培训在 Facebook 和 TikTok 的广告，目标 40 条。去重并筛掉不卖课程的广告，给我明细和可打开的出处。
+
+把市场、行业和数量换成自己的即可。`--goal 30` 到 `--goal 100` 设定的是**本次所有平台合计的候选目标**。独立编号的广告卡片和单条详情分列。多语言版本可以来自同一广告主，最终复核数可能低于目标，冷门词可能为零。联网核对几十条通常需要几分钟。只想快速看样例，可以直接说“先快速查几条”。
+
+## 最后会拿到什么
+
+- 只有公开存档时，AI 给可追溯的同行文案、译意和风险，另写三到五版原创稿，以及目标、受众、素材、预算与止损、放量、复盘六项建议。
+- 要求完整实看时，需拿到可核实的素材与承接页面，并允许读取。实看、回听和核页记录不齐，完整报告就无法通过。网页抓取只能看到部分静态信息。
+- 预算复算可选。不给经营数据就只给公式和条件。有真实数据可算成本线和试增上限。程序不操作广告账户。
+
+脚本负责查询、整理、计算和验收。译意、创作、判断与实看由运行它的 AI 或复核人完成。仅把 ZIP 传到不支持执行的聊天框，无法自动跑脚本。参见[从查询到投放方案](references/plan.md)。
+
+## v3.10.0 免费数据怎么查
+
+让 AI 先查当地商品词，再按用途、别名和品牌找。未达到需求时可继续复核下一轮。不限行业。脚本内置的词汇有限，其他语种和细分需求由运行它的 AI 按本次产品生成。安装后默认不调用付费接口。
+
+- [大样本查询](references/expansion.md)自动翻页、交替查双平台。新接入 BigSpy 公开卡片，按单卡地区和关键词筛选。另查欧洲基准中的品牌词和 PiPiADS 的单卡地区，只作线索。
+- 目标市场看 `peers.json`。只有复核保留的单条广告才算。缺少地区证据时不补数。
+- 创意线索看 `ideas.md`。新增 Sprites、WhatScales 的公开 Meta 页面。TikTok 还可参考 PiPiADS 的历史页及 SocialPeta 列表。只有资料可读且匹配时才有结果。可选编号写原创稿和六项投放建议。
+- 以前的记录看 `history.md`。显式使用本地索引才保存或读取，保留原观察日期。
+
+详见[扩展查询、追查品牌和历史复用](references/expansion.md)。美国篮子案例找到了跨市场参考，未查到可证明美国市场及柳条材质的同行广告。不要据此断言美国没有人在投。
+
 ## 无浏览器查询
 
 面向开发者的独立复测，每次使用新目录。只输入国家和检索词即可，默认查双平台。脚本按次限量访问，不用预先准备广告链接。
 
 ```sh
-python scripts/teardown.py lookup --term perfume --country BR --out lookup-01
+python scripts/teardown.py lookup --expand --term perfume --country BR --out lookup-01
 ```
 
-打开 `lookup-01/NEXT.md`，先按产品、用途和买家判断。AI 用 `confirm-market --out lookup-01 --keep` 加上本轮保留的编号，生成 `peers.json`。没找到就不加编号。只有本次所查平台各有合格同行，复核才返回 0。获取和复核是两个独立步骤，缺项都返回 2。
+打开 `lookup-01/NEXT.md`，先按产品、用途和买家判断。AI 用 `confirm-market --out lookup-01 --keep` 加上本轮保留的编号，生成 `peers.json`。没找到就不加编号。快速模式要求所查平台各有合格同行。指定 `--goal` 还须达到合计数量，复核才返回 0。获取和复核是两个独立步骤，缺项都返回 2。
 
 - Ad Repository 支持双平台国家、关键词检索，逐条确认 Seen in。Media Ads Library 补充 Facebook 的公开定向信息，主要覆盖部分欧洲市场。可用 `--platform facebook --target-only --category shoes` 只找能验证定向的鞋类广告。
 - 宿主能联网搜索时可把本次找到的 TikTok Top Ads 详情交给 `--links found.urls`。仅官方可用 `--official-only`。没有官方详情时留空。
@@ -61,6 +86,23 @@ python scripts/teardown.py lookup --term perfume --country BR --out lookup-01
 结果为 0 时，请让 AI 看 `diagnostic.json`。看到 `no_match` 表示此次可读的样本里没有匹配项。看到 `unavailable` 表示查询没能完成，无法推断当地是否有广告。检索页初筛数、核对过详情的候选数和最终保留的同行数分开报告。
 
 详见[免费查询步骤](references/public-lookup.md)和[联网实测记录](TESTING.md)。
+
+一次查几十条时以新目录运行下方命令。首次查看 `NEXT.md` 和 `candidates.csv`，复核后看 `peers.csv`。没有浏览器或 API 密钥也可运行。脚本默认的快速查询保留原限制。
+
+```sh
+python scripts/teardown.py lookup --country BR --term curso --goal 40 --out ../course-review
+```
+
+## 从免费查询继续生成方案
+
+已有本轮保留样本时，让 AI 执行下面的命令，按 NEXT.md 填好复核表再续跑。示例目录需换成本次真实路径。
+
+```sh
+python scripts/teardown.py run --lookup lookup-01 --task strategy --out plan-01
+python scripts/teardown.py run --out plan-01
+```
+
+两次运行之间要完成复核。参考方案为 strategy.md。只想找原文，直接读查询目录中的 reference.md 即可。要求完整拆解且有官方详情和素材读取权限时，第一步改为 `--task full --fetch`，使用另一个新目录。
 
 ## 有文件或需要正式报告
 
