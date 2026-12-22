@@ -1,10 +1,18 @@
-# v3.7.1 验收说明 · 2026 年 12 月 22 日
+# v3.7.2 验收说明 · 2026 年 12 月 22 日
+
+## 3.7.2 离线回归与发布检查
+
+- CI 固定使用 Ubuntu 24.04，以保留 Python 3.9 的最低支持版本。Windows 和 macOS 沿用各自的 latest 镜像。每个平台都运行 Python 3.9、3.12 和 3.13，不因单个任务失败而取消其他任务。
+- Windows 将同名环境变量的大小写写法视为一个变量。代理测试通过真实环境验证 HTTPS_PROXY 优先于 ALL_PROXY，在可区分大小写的独立映射中验证小写优先。
+- Scavio 导出使用 UTF-8 和 LF。仅当公开导出的文件摘要与对应内容的 LF 或旧版 CRLF 表示完全匹配时，才允许交接临时素材地址。测试覆盖新导出、旧版 Windows 导出和内容不匹配。
+- [GNU 官方文本](https://www.gnu.org/licenses/agpl-3.0.txt) 是 LICENSE 的唯一内容。离线测试核对原始字节的 SHA-256、首行标题、NOTICE.md 中英文声明和双语 README 的许可标识。请保留源码根目录的 .gitattributes，避免 Windows 检出时改变许可证换行。
+- 在 Linux 上分别用 Python 3.9.25、3.12.16、3.13.5 运行完整离线入口，每次 371 项单元测试通过，另含旧版、审计和两组专项检查。Licensee 10.1.0 本地识别为 AGPL-3.0，匹配方式为 Exact。推送后仍需核对 GitHub 的实际结果。
 
 ## 正式包复测方法
 
 在解压后的源码目录运行 `python tests/run_tests.py` 做离线检查。按 [快速上手](START.md) 在独立目录运行两次联网对照。也可用 `python tests/live_lookup.py --execute --term "seguro auto" --country BR --out ../isolated-br` 隔离运行。需要联网许可，不需要广告 API 密钥、浏览器或付费服务。
 
-先看 diagnostic.json 的 build 是否为 3.7.1。分别查看每个平台的 checks，确认搜索、详情是否实际读取。初筛按次记录，不能当作去重样本。counts 中的 matches 是详情候选条数。最后看 NEXT.md，运行 confirm-market 并读 peers.json。对照词只用于检验程序，不要拿其他国家或产品的结果填补业务缺口。
+先看 diagnostic.json 的 build 是否为 3.7.2。分别查看每个平台的 checks，确认搜索、详情是否实际读取。初筛按次记录，不能当作去重样本。counts 中的 matches 是详情候选条数。最后看 NEXT.md，运行 confirm-market 并读 peers.json。对照词只用于检验程序，不要拿其他国家或产品的结果填补业务缺口。
 
 ## 带认证代理的复测反馈
 
