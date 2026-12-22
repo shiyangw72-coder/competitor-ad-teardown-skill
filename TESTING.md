@@ -1,4 +1,84 @@
-# v3.7.2 验收说明 · 2026 年 12 月 22 日
+# v3.10.0 验收说明 · 2026 年 12 月 23 日
+
+## 3.10.0 批量查询与来源核验
+
+2026 年 12 月 23 日（北京时间）。测试环境为可运行 Python 的 Linux，未启动浏览器，未登录平台，未配置广告密钥，未使用 Scavio 或付费额度。离线复测运行 `python -B tests/run_tests.py`。`test_v3100.py` 以本地构造样本复现 100 条记录，检查平台调度、广告编号、同一帖子、分页边界、伪造链接、卡片字段、访问受限、目录中断、CSV 和确认结果。离线容量测试不代表联网可以查满 100 条。
+
+| 单次联网查询 | 检索到的候选 | 复核后 Facebook / TikTok | 口径 |
+|---|---:|---:|---|
+| 巴西课程 | 38 | 17 / 15 | 32 条单条存档详情，28 个广告主名称。覆盖语言、技术和其他课程，不能推断同一细分行业的共性 |
+| 英国手游 | 30 | 26 / 4 | 30 条带独立编号的公开卡片，19 个名称，含同一产品的多语种版本。单独查 BigSpy |
+| 巴西香水首轮 | 26 | 14 / 6 | 目标 40 条，保留 20 条，含香水分装 |
+| 巴西香水复测 | 15 | 4 / 5 | 目标 42 条，中途检索页 HTTP 503，另有 42 个未核链接。两轮有重叠，不相加 |
+| 美国柳编篮 | 0 | 0 / 0 | 目标 30 条，常规批量查询 28 次来源检查。另有地区未核的 Meta 创意三条。独立补查 BigSpy 电商两平台各五页，仍未取得合格样本 |
+
+以上是真实开发期间不同轮次的记录。请求结果随平台、时段和网络变化。课程复核去掉 6 条含义不符、关联不清或与其他账号重复的记录，低于本次指定的 38 条。免费存档里标注的展示地不证明实际定向。英国手游的卡片编号指向公开采集站记录，不能当成平台广告编号。
+
+### 怎样复测
+
+使用新目录。第一条是巴西课程的最小示例。实际查询另外使用了 `--recipe`，以 `curso`、`cursos` 为当地词，`capacitação`、`aulas online` 为补充，排除了 `concurso público`、`curso de vida`、`percurso`、`no curso da`。英国案例使用 `game`、`games`、`gaming`、`mobile game`、`gameplay`、`play`、`gamer` 等词并补充游戏类型。美国案例使用 `willow basket`、`wicker basket` 及复数、编织方式、收纳用途和品牌词。请按当次产品和语言筛选，不能照抄历史保留编号。
+
+```sh
+python scripts/teardown.py lookup --country BR --term curso --goal 38 --out ../br-courses
+python scripts/teardown.py lookup --country US --term "willow basket" --goal 30 --out ../us-willow
+python scripts/teardown.py lookup --country GB --term game --goal 30 --catalog games --catalog-only --out ../gb-games
+```
+
+额外验证欧洲公开基准的德国品牌词，返回一条具备 Facebook 广告编号的品牌线索。已知 PiPiADS 美国运动品牌档案页可筛出两条不同文字的地区线索。两项均未计入合格广告。观察到另有部分公开关键词索引的链接已失效，没有集成这些失效路径。
+
+下方为历史版本记录，旧版请求上限不适用于新批量模式。
+
+## 3.9.0 扩展搜索与真实交付
+
+2026 年 12 月 22 日，Linux、Python 3.12。实际通过公开 HTTPS 读取页面，未启动浏览器，未登录平台，未使用广告 API 密钥、付费接口或 Scavio 额度。来源可能变化，核验方法可复用，命中数字不能作为固定预期。
+
+| 本轮对照 | Facebook 保留 | TikTok 保留 | 结果说明 |
+|---|---:|---:|---|
+| US · 柳编篮 | 0 | 0 | 首轮排除拼画、购物车等误命中。续查增加 handwoven basket、willow baskets、woven baskets、laundry hamper 及品牌，未发现可核地区的合格同行。最终排除规则复测达到 16 次检查上限，覆盖不完整。另取得两家品牌的三条 Meta 创意线索 |
+| BR · 车险 | 1 | 1 | 首轮共享存档请求超时，已停止该站。后续独立复测每平台上限一条，Creditas Seguros 与 Loovi 通过产品核对 |
+| BR · 香水 | 1 | 2 | 搜索和复核区分相邻品、赠样与分装。四条详情候选中保留三条，TikTok 两条属同一品牌 |
+| MX · 职业培训 | 2 | 1 | 宽品类参考，包括安保、牙科器械和 Excel 课程。三者不视为同一细分市场 |
+| AU · 咖啡 | 未请求 | 1 | 额外提供已有 TikTok Top Ads 官方详情链接并核验。并非从关键词自动找到 |
+
+美国样本使用 Sprites 的公开页面。只作其他市场的文案参考，不能凭 wicker 或 woven 就判定原料是柳条。WhatScales 的品牌探测也可能返回 404，复测通过公开目录与已知 Javy Coffee 品牌页验证六条带 Meta 回链的创意。PiPiADS 返回过同词游戏，已排除。SocialPeta 公开列表可读取，本轮没有匹配目标的实证。没有把创意线索并入目标市场计数。
+
+`--history` 写入墨西哥复核项，`--cache-days 0` 同日读取三条且未发请求。查询的新增命中数为零。旧版 Scavio 增强继续通过离线回归，未进行付费联网测试。
+
+### 独立复测
+
+每次使用新目录。运行 `python tests/run_tests.py` 复测离线场景，新增 `tests/test_v390.py` 覆盖跨平台调度、品牌单独命中、换词、隐蔽文本、分层、续查、历史范围、失效与篡改。按[免费扩展手册](references/expansion.md)准备按需替换的本地词和排除项。以下命令需要联网，仅供有权读取公开页面的环境执行，不要求浏览器、广告密钥或付费服务。
+
+```sh
+python scripts/teardown.py lookup --expand --term "柳编篮" --country US --out ../run-us
+python scripts/teardown.py lookup --expand --term "车险" --country BR --limit 1 --out ../run-br
+python scripts/teardown.py lookup --expand --term "香水" --country BR --out ../run-beauty
+python scripts/teardown.py lookup --expand --term "职业培训" --country MX --out ../run-mx
+```
+
+实际筛选还用到 `--recipe`。美国最终复测的输入如下。巴西香水使用 `local` 的 perfume、`aliases` 的 perfumaria 和 `exclude` 的 Downy、amaciante、grátis、BRASILSEMCUSTOS。墨西哥使用 curso、capacitación 并排除 concurso。车险使用 seguro auto、seguro de carro 并排除 seguro saúde。产品复核由执行 AI 完成，保留编号以当轮结果为准。
+
+```json
+{"local":["willow basket","wicker basket"],"scenes":["wicker","basket"],"require":["willow","wicker","handwoven","woven","weave"],"exclude":["corn kernels","add to basket","basketball","course and kit","sweater","weaving class"],"topic":"laundry hamper","context":["storage basket","woven basket"],"brands":["Amish Baskets"]}
+```
+
+### 历史版本
+
+
+## 3.8.0 多行业验收
+
+2026 年 12 月 22 日在 Linux、Python 3.12 实际访问公开页面。无浏览器、无广告密钥、无付费接口。候选数按单条详情计，不等于独立公司数。原始数据和语音模型不随包分发。
+
+| 市场和检索词 | Facebook / TikTok 详情候选 | 复核后与交付结果 |
+|---|---|---|
+| BR · seguro auto | 2 / 1 | 保留三条车险存档，两个署名，生成文案与投放测试方案 |
+| BR · perfume | 2 / 2 | 排除洗护和赠样活动，各平台留一条，生成测试方案 |
+| MX · curso | 2 / 1 | 三条职业培训存档，课程不同，只分析写法，生成测试方案 |
+| AU · coffee | 未请求 / 1 | 通过 --links 提供已知 TikTok 官方详情 7360523332113055752。核对封面、十张帧、约 22 秒音频、商品分类页和网站署名后通过单例完整报告验收 |
+| US · wicker basket | 0 / 0 | 两边可访问，未取得匹配详情。未生成同行报告 |
+
+咖啡案例没有验证自动发现官方链接，也没有验证广告仍在投或网站主体之间的独立性。参考方案由 AI 依据本轮样本填写。四份报告的预算都采用明确标注的假设输入，未拉取实际账户数据。空复核表被拦截。用本地 GGML tiny 处理配乐和另一个中文语音片段，有时间戳，也有错词。转写只作草稿。
+
+执行 `python tests/run_tests.py` 做离线回归。新增 test_v380.py 覆盖复核交接、来源隔离、缺样、错误等式、金额精度、累计限额、质量、归因、预算增幅、静态表单与音频边界。准备复测时先读[运行手册](references/plan.md)。网络结果随时间变化，不能把上表当作固定断言。
 
 ## 3.7.2 离线回归与发布检查
 
@@ -12,7 +92,7 @@
 
 在解压后的源码目录运行 `python tests/run_tests.py` 做离线检查。按 [快速上手](START.md) 在独立目录运行两次联网对照。也可用 `python tests/live_lookup.py --execute --term "seguro auto" --country BR --out ../isolated-br` 隔离运行。需要联网许可，不需要广告 API 密钥、浏览器或付费服务。
 
-先看 diagnostic.json 的 build 是否为 3.7.2。分别查看每个平台的 checks，确认搜索、详情是否实际读取。初筛按次记录，不能当作去重样本。counts 中的 matches 是详情候选条数。最后看 NEXT.md，运行 confirm-market 并读 peers.json。对照词只用于检验程序，不要拿其他国家或产品的结果填补业务缺口。
+先看 diagnostic.json 的 build 是否为 3.9.0。分别查看每个平台的 checks，确认搜索、详情是否实际读取。初筛按次记录，不能当作去重样本。counts 中的 matches 是详情候选条数。最后看 NEXT.md，运行 confirm-market 并读 peers.json。对照词只用于检验程序，不要拿其他国家或产品的结果填补业务缺口。
 
 ## 带认证代理的复测反馈
 
