@@ -1,7 +1,7 @@
 ---
 name: competitor-ad-teardown
 metadata:
-  version: "3.10.0"
+  version: "3.10.1"
 description: "无浏览器也能查。用一句话免密钥查 Facebook 和 TikTok 同行广告、找真实广告文案与原链接、拆解短视频和图片、对比市场、优化自己的广告、拟定测试与复盘历史变化。Use for browser-free or interactive competitor ad research, real ad copy references with sources and translations, creative teardown, ad-library exports, market comparison, original rewrites and ad monitoring across industries. Works with a product, brand, URL, copy, file or previous snapshot. No ad publishing."
 ---
 
