@@ -1,6 +1,6 @@
 # Competitor Ad Teardown
 
-**v3.7.1** · [简体中文](README.md) · [AGPL-3.0](LICENSE)
+**v3.7.2** · [简体中文](README.md) · [AGPL-3.0](LICENSE)
 
 ## Ask once after installation
 
@@ -88,4 +88,4 @@ The [original project](https://github.com/shiyangw72-coder/competitor-ad-teardow
 
 If your modified version supports remote network interaction, section 13 requires you to prominently offer all users interacting with it remotely a way to obtain the corresponding source over the network at no charge.
 
-[LICENSE](LICENSE) governs this release. The previous license name in the opening paragraph of [NOTICE.md](NOTICE.md) does not apply to this release. Third-party ad excerpts, trademarks and media remain subject to their respective rights.
+Third-party ad excerpts, trademarks and media remain the property of their respective owners. See [NOTICE.md](NOTICE.md) for attribution and sources.
