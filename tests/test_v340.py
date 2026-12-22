@@ -460,16 +460,39 @@ class Paging(Local):
         self.assertNotIn("TEMP",n.dump(b))
         self.assertIn("TEMP",n.dump(read(self.state)["urls"]))
 
-    def test_private_signed_handoff(self):
+    def _signed_export(self, legacy_windows=False):
         a=self.collect(1,[self.page(1)])
         p=self.base/"export.json"
         scavio.save(p,a)
+        raw=p.read_bytes()
+        self.assertIn(b"\n",raw)
+        self.assertNotIn(b"\r",raw)
+        if legacy_windows:
+            p.write_bytes(raw.replace(b"\n",b"\r\n"))
         run=self.base/"raw"
         obs=date.fromisoformat(a["observed_at"])
         teardown.analyze([p],run,obs,profile=CFG,task="media")
         note=read(run/"screening-template.json")
         note[0].update(reason="工业用泵",decision="direct")
         teardown.analyze([p],self.run,obs,profile=CFG,task="media",decisions=self.write("chosen.json",note))
+
+    def test_private_signed_handoff(self):
+        self._signed_export()
+        self._check_signed_handoff()
+
+    def test_legacy_windows_signed_handoff(self):
+        self._signed_export(legacy_windows=True)
+        self._check_signed_handoff()
+
+    def test_reject_mismatched_windows_export(self):
+        self._signed_export(legacy_windows=True)
+        data=read(self.state)
+        data["public"]["cost"] += 1
+        scavio.save(self.state,data)
+        with patch.object(media,"fetch",side_effect=AssertionError), self.assertRaisesRegex(ValueError,"does not match"):
+            media.prepare(self.run,self.c,online=True,state=self.state)
+
+    def _check_signed_handoff(self):
         with patch.object(media,"fetch",return_value=(PNG,"https://cdn.example/1.png")) as fetch:
             self.assertEqual(media.prepare(self.run,self.c,online=True,state=self.state),0)
             self.assertIn("?sig=TEMP",fetch.call_args[0][0])
