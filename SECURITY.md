@@ -1,6 +1,6 @@
 # 数据与使用边界 · Data handling
 
-3.10.0 只对常规市场查询自动使用宿主已经批准的网络设置。优先 HTTPS_PROXY，未配置才选 ALL_PROXY，在区分大小写的系统上优先使用小写变量。Windows 将同名的大小写写法视为同一个变量。NO_PROXY 支持指定主机名、域名后缀、主机加端口和单独的星号。没有配置时默认直连。配置无效、被拒绝或认证失败时停止该来源，不切换出口、不关闭证书校验。常规目标为 www.adsrepository.com、mediaadslibrary.com 和 ads.tiktok.com 的 HTTPS 443 端口。扩展查询还允许 www.sprites.ai、whatscales.io、www.pipiads.com、socialpeta.com 的限定公开路径。旧参考模式和素材下载仍使用原有规则。
+3.10.1 只对常规市场查询自动使用宿主已经批准的网络设置。优先 HTTPS_PROXY，未配置才选 ALL_PROXY，在区分大小写的系统上优先使用小写变量。Windows 将同名的大小写写法视为同一个变量。NO_PROXY 支持指定主机名、域名后缀、主机加端口和单独的星号。没有配置时默认直连。配置无效、被拒绝或认证失败时停止该来源，不切换出口、不关闭证书校验。常规目标为 www.adsrepository.com、mediaadslibrary.com 和 ads.tiktok.com 的 HTTPS 443 端口。扩展查询还允许 www.sprites.ai、whatscales.io、www.pipiads.com、socialpeta.com 的限定公开路径。旧参考模式和素材下载仍使用原有规则。
 
 支持 HTTP 和 HTTPS 代理的 CONNECT 请求，可用现有 Basic 认证。无协议的主机加端口按 HTTP 解释。SOCKS5 在本机解析并检查目标地址，SOCKS5H 由宿主代理解析，两者均支持已配置的用户名和密码。必须使用可信的宿主网络。普通 HTTP 和 SOCKS5 的代理认证本身未加密，敏感网络请由管理员提供安全传输条件。代理认证只在代理握手阶段使用，绝不作为广告请求头。禁止将代理信息填入广告关键词、命令行、截图或反馈。反馈只需 diagnostic.json，不发环境变量和完整工作目录。
 
