@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import time
+import sys
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import egress
@@ -25,6 +26,7 @@ LIMIT=16
 def commands(modes):
     review=modes.add_parser("confirm-market",help="select comparable peers after reading NEXT.md")
     review.add_argument("--out",type=Path,required=True)
+    review.add_argument("--history",type=Path,help="Index selected public references locally")
     review.add_argument("--keep",type=int,nargs="*",required=True)
     p=modes.add_parser("lookup",help="Search public sources without a browser or API key")
     p.add_argument("--term",action="append",required=True,help="public phrase, up to four aliases")
@@ -35,8 +37,19 @@ def commands(modes):
                    help="available tools reported by the AI host. No browser is launched")
     p.add_argument("--official-only",action="store_true",help="never request a third-party archive")
     p.add_argument("--references-only",action="store_true",help="legacy exploratory mode without market acceptance")
+    p.add_argument("--expand",action="store_true",help="Try local aliases, public galleries and brand searches")
+    p.add_argument("--recipe",type=Path,help="Local, scenario, brand and product rules (implies --expand)")
+    p.add_argument("--follow-up",type=Path,help="Continue a reviewed round without reusing its details")
+    p.add_argument("--cache-days",type=int,help="Prefer complete reviewed local history up to 0-30 days old")
+    p.add_argument("--history",type=Path,help="Read locally confirmed history separately")
     p.add_argument("--category",choices="skincare beauty haircare fashion shoes jewelry health-supplements fitness home-garden pets baby-kids food-drink electronics automotive travel finance real-estate education gaming entertainment ecommerce-general health-medical software-apps sports-outdoors local-services nonprofit".split(),help="optional extra public Facebook category")
-    p.add_argument("--limit",type=int,choices=(1,2,3,4),default=2,help="max records per platform")
+    p.add_argument("--catalog",choices=("auto","retail","games","apps","off"),default="auto",
+                   help="Extra public collections for --goal, automatically selected unless specified")
+    p.add_argument("--catalog-only",action="store_true",help="Check public collections alone with --goal")
+    quota=p.add_mutually_exclusive_group()
+    quota.add_argument("--goal",type=int,choices=range(30,101),metavar="30..100",
+                       help="verified candidate target across platforms, with bounded pagination")
+    quota.add_argument("--limit",type=int,choices=(1,2,3,4),help="max records per platform (quick default 2)")
     p.add_argument("--target-only",action="store_true",help="exclude observed-only and Top Ads region data")
     p.add_argument("--offline",action="store_true",help="prepare searches locally without any traffic")
     p.add_argument("--index",type=int,choices=range(1,37),default=1,metavar="1..36",
@@ -132,7 +145,7 @@ def reference(platform,provider,url,brand,body,**extra):
                 source_type="historical",reference_only=True,observed_at=date.today().isoformat(),**extra)
 
 
-def pipi_detail(raw,url,terms):
+def pipi_records(raw,url,terms):
     if not url or pipi_url(url)!=url:
         raise ValueError("Bad archive URL")
     canon=re.findall(r'<link\s+rel="canonical"\s+href="([^"]+)"',raw)
@@ -146,7 +159,7 @@ def pipi_detail(raw,url,terms):
     heading=compact(unescape(headers[0]))
     slug=compact(unquote(url.rsplit("/",1)[1]).rsplit("-tiktok-ads-",1)[0])
     section=raw.split("ads post on tiktok:",1)[-1].partition("</ul>")[0]
-    for block in section.split('<li class="item-wrap ')[1:21]:
+    for index,block in enumerate(section.split('<li class="item-wrap ')[1:21],1):
         item,sep,_=block.partition("</li>")
         name,body=field(item,"p","nickname"),field(item,"p","copy")
         # A localized nickname may append another script. Require the entire nickname
@@ -166,6 +179,19 @@ def pipi_detail(raw,url,terms):
         row=reference("tiktok","pipiads",url,name,body,archive_market=cc if re.fullmatch("[A-Z]{2}",cc) else "??",
                       archive_dates=dates[0] if len(dates)==1 else "",matched_term=match,
                       matched_in="body" if caption else "publisher")
+        # Match country inside the same visible card only, not the advertiser summary.
+        card=net.Visible(url)
+        card.feed("<li "+item+"</li>")
+        labels=re.findall(r'<span class="name">([A-Z]{2})</span>',item)
+        if (name in card.lines and body in card.lines and row["archive_dates"] in card.lines and
+                "Ad Impressions" in card.lines and all(label in card.lines for label in labels)):
+            row.update(card_regions=list(dict.fromkeys(labels)),card_index=index)
+        yield row
+
+
+def pipi_detail(raw,url,terms):
+    row=next(pipi_records(raw,url,terms),None)
+    if row:
         return row
     raise ValueError("No matching, attributed archive copy")
 
@@ -223,6 +249,8 @@ class Requests:
         self.last={}
         self.log=[]
         self.count=0
+        self.budget=LIMIT
+        self.interrupted={}
 
     def proxy(self,host,explicit):
         if not self.market_mode:
@@ -230,14 +258,18 @@ class Requests:
         return self._selected[host] if self.routes[host]=="https_proxy" else False
 
     def get(self,platform,host,kind,fn):
-        if host in self.stopped or self.count>=LIMIT:
+        if host in self.stopped or self.count>=self.budget:
             return None
         delay=10 if host==PIPI else 1
+        if self.interrupted.get(host,0):
+            delay=max(delay,12)
         if host in self.last:
             time.sleep(max(0,delay-(time.monotonic()-self.last[host])))
         event=dict(platform=platform,host=host,step=kind)
         self.log.append(event)
         self.count+=1
+        if self.budget>LIMIT:
+            print(f"[{self.count}/{self.budget}] {platform} {host} {kind}",file=sys.stderr,flush=True)
         if self.market_mode:
             selected=egress.select(host,self.request_proxy)
             self._selected[host]=selected
@@ -251,6 +283,7 @@ class Requests:
                 return None
         try:
             result=fn()
+            self.interrupted.pop(host,None)
             event["result"]="read"
             return result
         except d.ERRORS as exc:
@@ -265,7 +298,13 @@ class Requests:
             if tunnel:
                 error="tunnel_"+tunnel.group(1)
             event.update(result="unavailable",reason=error)
-            if (error in ("HTTP 401","HTTP 403","HTTP 407","HTTP 429","HTTP 451") or isinstance(exc,OSError)
+            if (self.budget>LIMIT and host=="www.adsrepository.com" and kind=="detail"
+                    and isinstance(exc,net.TemporaryDetailError) and not self.interrupted.get(host)
+                    and sum(x.get("deferred",False) for x in self.log)<3):
+                # Isolated gateway failure: abandon that ID. Back off before a different request.
+                self.interrupted[host]=1
+                event["deferred"]=True
+            elif (error in ("HTTP 401","HTTP 403","HTTP 407","HTTP 429","HTTP 451") or isinstance(exc,OSError)
                     or error.startswith("HTTP 5")):
                 self.stopped.add(host)
             return None
@@ -398,6 +437,9 @@ def render(status,ads,refs,samples):
 
 
 def run(a):
+    # Python 3.9 argparse treats an explicit value equal to its default as absent.
+    if a.limit is None:
+        a.limit=2
     if a.out.exists():
         raise ValueError("Use a fresh output directory")
     terms=list(dict.fromkeys(q.strip() for q in a.term))
@@ -406,6 +448,17 @@ def run(a):
         raise ValueError("Use a two-letter country and 1–4 short public phrases only")
     platforms=["facebook","tiktok"] if a.platform=="both" else [a.platform]
     hints=links(a.links,platforms,a.official_only)
+    if a.cache_days is not None and (not a.history or not 0<=a.cache_days<=30 or a.follow_up or a.links):
+        raise ValueError("Use --cache-days 0..30 with --history, without --links or --follow-up")
+    if (a.catalog_only or a.catalog!="auto") and not a.goal:
+        raise ValueError("--catalog requires --goal")
+    if a.catalog_only and (a.catalog=="off" or a.links or a.category):
+        raise ValueError("Select a collection without separate links or categories")
+    if a.goal and (a.references_only or a.target_only or a.official_only or a.cache_days is not None):
+        raise ValueError("--goal needs a fresh country search, without restricted sources or cache reuse")
+    a.expand=bool(a.expand or a.recipe or a.goal)
+    if a.references_only and (a.expand or a.follow_up or a.history):
+        raise ValueError("Expanded search requires market mode")
     if not a.references_only:
         import market
         return market.run(a,terms,platforms,hints)
