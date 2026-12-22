@@ -1,4 +1,6 @@
-# v3.10.0 验收说明 · 2026 年 12 月 23 日
+# v3.10.1 验收说明 · 2026 年 12 月 23 日
+
+本次修订同步了中英文 README 和下方的实测记录。联网数据来自 v3.10.0 的各次独立查询，数量按 Facebook 和 TikTok 合计。v3.10.1 沿用原有查询逻辑。
 
 ## 3.10.0 批量查询与来源核验
 
@@ -6,8 +8,10 @@
 
 | 单次联网查询 | 检索到的候选 | 复核后 Facebook / TikTok | 口径 |
 |---|---:|---:|---|
-| 巴西课程 | 38 | 17 / 15 | 32 条单条存档详情，28 个广告主名称。覆盖语言、技术和其他课程，不能推断同一细分行业的共性 |
-| 英国手游 | 30 | 26 / 4 | 30 条带独立编号的公开卡片，19 个名称，含同一产品的多语种版本。单独查 BigSpy |
+| 巴西课程培训 | 38 | 17 / 15 | 32 条单条存档详情，28 个广告主名称。覆盖语言、技术和其他课程，不能推断同一细分行业的共性 |
+| 巴西房产服务 | 38 | 27 / 3 | 保留 30 条单条存档详情，29 个广告主名称。包括房产买卖、出租和估价服务 |
+| 英国手游（目标 100 条） | 40 | 32 / 8 | 只保留 40 条带独立编号的 BigSpy 公开卡片，27 个广告主名称。包括同一产品的多语种版本 |
+| 英国手游（目标 30 条） | 30 | 26 / 4 | 保留 30 条 BigSpy 公开卡片，19 个广告主名称。全部 30 个编号均在目标 100 条的结果中，两轮不能相加 |
 | 巴西香水首轮 | 26 | 14 / 6 | 目标 40 条，保留 20 条，含香水分装 |
 | 巴西香水复测 | 15 | 4 / 5 | 目标 42 条，中途检索页 HTTP 503，另有 42 个未核链接。两轮有重叠，不相加 |
 | 美国柳编篮 | 0 | 0 / 0 | 目标 30 条，常规批量查询 28 次来源检查。另有地区未核的 Meta 创意三条。独立补查 BigSpy 电商两平台各五页，仍未取得合格样本 |
@@ -16,12 +20,13 @@
 
 ### 怎样复测
 
-使用新目录。第一条是巴西课程的最小示例。实际查询另外使用了 `--recipe`，以 `curso`、`cursos` 为当地词，`capacitação`、`aulas online` 为补充，排除了 `concurso público`、`curso de vida`、`percurso`、`no curso da`。英国案例使用 `game`、`games`、`gaming`、`mobile game`、`gameplay`、`play`、`gamer` 等词并补充游戏类型。美国案例使用 `willow basket`、`wicker basket` 及复数、编织方式、收纳用途和品牌词。请按当次产品和语言筛选，不能照抄历史保留编号。
+使用新目录。第一条是巴西课程的最小示例。实际查询另外使用了 `--recipe`，以 `curso`、`cursos` 为当地词，`capacitação`、`aulas online` 为补充，排除了 `concurso público`、`curso de vida`、`percurso`、`no curso da`。巴西房产案例使用 `imóvel`、`imóveis`、`apartamento` 和 `apartamentos`。英国案例使用 `game`、`games`、`gaming`、`mobile game`、`gameplay`、`play`、`gamer` 等词并补充游戏类型。美国案例使用 `willow basket`、`wicker basket` 及复数、编织方式、收纳用途和品牌词。请按当次产品和语言筛选，不能照抄历史保留编号。
 
 ```sh
 python scripts/teardown.py lookup --country BR --term curso --goal 38 --out ../br-courses
 python scripts/teardown.py lookup --country US --term "willow basket" --goal 30 --out ../us-willow
-python scripts/teardown.py lookup --country GB --term game --goal 30 --catalog games --catalog-only --out ../gb-games
+python scripts/teardown.py lookup --country BR --term "imóveis" --goal 38 --out ../br-property
+python scripts/teardown.py lookup --country GB --term game --goal 100 --catalog games --catalog-only --out ../gb-games
 ```
 
 额外验证欧洲公开基准的德国品牌词，返回一条具备 Facebook 广告编号的品牌线索。已知 PiPiADS 美国运动品牌档案页可筛出两条不同文字的地区线索。两项均未计入合格广告。观察到另有部分公开关键词索引的链接已失效，没有集成这些失效路径。
