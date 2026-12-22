@@ -1,6 +1,6 @@
 # 同行广告反推 · Competitor Ad Teardown
 
-**v3.7.1**　[English](README.en.md) · [AGPL-3.0](LICENSE) · [快速上手](START.md)
+**v3.7.2**　[English](README.en.md) · [AGPL-3.0](LICENSE) · [快速上手](START.md)
 
 ## 装好后，直接说一句
 
@@ -129,4 +129,4 @@ Copyright (C) 2026 shiyangw72-coder
 
 如果修改版支持网络远程交互，须按第 13 条向所有远程交互用户醒目提供通过网络免费获取相应源代码的途径。
 
-本版的许可条款以 [LICENSE](LICENSE) 为准。[NOTICE.md](NOTICE.md) 首段的旧许可名称不适用于本版。第三方广告摘录、商标和媒体素材的权利仍归各自权利人。
+第三方广告摘录、商标和媒体素材的权利仍归各自权利人。来源与权利说明见 [NOTICE.md](NOTICE.md)。
