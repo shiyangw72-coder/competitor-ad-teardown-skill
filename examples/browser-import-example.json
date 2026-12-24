@@ -1,0 +1,32 @@
+[
+  {
+    "platform": "facebook",
+    "id": "100000000000001",
+    "observed_at": "YYYY-MM-DD",
+    "country_seen": "US",
+    "publisher": "Example Basket Co",
+    "body": "Looking for a tidy way to organize laundry? Our handwoven willow basket keeps rooms clean and stylish.",
+    "start_date": "2026-09-15",
+    "title": "Handwoven Willow Laundry Basket",
+    "cta": "Shop Now",
+    "url": "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&q=wicker+basket&publisher_platforms%5B0%5D=facebook"
+  },
+  {
+    "platform": "google",
+    "id": "CR1234567890",
+    "observed_at": "YYYY-MM-DD",
+    "country_seen": "US",
+    "publisher": "Example Home Storage",
+    "body": "Natural wicker storage baskets for living room and pantry organization.",
+    "url": "https://adstransparency.google.com/advertiser/AR1234567890/creative/CR1234567890"
+  },
+  {
+    "platform": "linkedin",
+    "id": "9876543210",
+    "observed_at": "YYYY-MM-DD",
+    "country_seen": "US",
+    "publisher": "Example Wholesale Crafts",
+    "body": "Bulk handcrafted storage baskets for boutique retail buyers.",
+    "url": "https://www.linkedin.com/ad-library/detail/9876543210"
+  }
+]

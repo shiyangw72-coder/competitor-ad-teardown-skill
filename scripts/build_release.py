@@ -13,7 +13,7 @@ from install import FILES, NAME
 from teardown import VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
-EXTRA = ["tests/test_v3100.py","tests/test_v390.py","tests/test_v380.py","tests/test_egress.py","tests/test_market.py","tests/test_v360.py","tests/live_lookup.py","tests/test_v350.py","tests/test_v343.py","tests/live_linkedin.py","tests/live_media.py","examples/coffee-live-report.md","tests/test_v342.py","tests/test_v341.py","tests/live_smoke.py","tests/test_v340.py",
+EXTRA = ["tests/test_v3140.py","examples/browser-import-example.json","examples/relay-report-example.md","tests/test_v3130.py","tests/test_v3120.py","tests/test_search_coverage.py","tests/test_v3110.py","tests/test_v3100.py","tests/test_v390.py","tests/test_v380.py","tests/test_egress.py","tests/test_market.py","tests/test_v360.py","tests/live_lookup.py","tests/test_v350.py","tests/test_v343.py","tests/live_linkedin.py","tests/live_media.py","examples/coffee-live-report.md","tests/test_v342.py","tests/test_v341.py","tests/live_smoke.py","tests/test_v340.py",
     ".github/workflows/tests.yml", ".gitattributes", ".gitignore", "README.md", "README.en.md",
     "CHANGELOG.md", "CONTRIBUTING.md", "TESTING.md", "tests/test_v31.py", "tests/test_v312.py", "tests/test_v331.py", "tests/check_tiktok_v330.py",
     "tests/check_v333.py", "tests/test_v334.py",

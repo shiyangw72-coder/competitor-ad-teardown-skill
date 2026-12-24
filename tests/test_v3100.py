@@ -151,9 +151,9 @@ class Volume(unittest.TestCase):
         for opt in (["--limit","2"],["--goal","29"],["--goal","101"]):
             with self.assertRaises(SystemExit),contextlib.redirect_stderr(io.StringIO()):
                 self.go("--goal","30",*opt)
-        for opt in ("--references-only","--target-only","--official-only"):
+        for opt in (["--references-only"],["--target-only"],["--official-only","--official-apis","off"]):
             with self.assertRaises(ValueError):
-                self.go("--goal","30",opt)
+                self.go("--goal","30",*opt)
         with self.assertRaises(ValueError):
             self.go("--catalog-only")
 

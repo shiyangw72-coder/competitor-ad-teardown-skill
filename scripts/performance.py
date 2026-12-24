@@ -159,28 +159,32 @@ def template(metrics):
     return {"budget":{"cost_limit":"可承受获客成本 × 成熟合格线索成交率"}}
 
 
-def validate(data, m):
+def validate(data, m, *, light=False):
     errors=[]
     for key,section in data.items():
         if key in ("budget","scale") or not isinstance(section,dict):
             continue
-        for value in section.values():
+        for field,value in section.items():
             text=unicodedata.normalize("NFKC",str(value))
             if re.search(r"\d\s*(?:%|元)?\s*[=＝]|(?:立即|直接|无条件)(?:放量|加预算)|(?:加预算|放量|止损|日预算).{0,6}\d",text):
-                errors.append("请将数值运算交给 --metrics，不能直接指定放量")
+                errors.append(f"advice.{key}.{field} 请将数值运算交给 --metrics，不能直接指定放量")
+    if light:
+        return errors
     if m is not None:
-        if not all(data.get(k)==v for k,v in advice(m).items()):
-            errors.append("预算或放量结论与输入复算不一致，请恢复自动生成字段")
+        for k,expected in advice(m).items():
+            actual=data.get(k,{})
+            for field in sorted(set(expected)|set(actual)):
+                if field not in expected or actual.get(field)!=expected[field]:
+                    errors.append(f"advice.{k}.{field} 与输入复算不一致，请恢复自动生成字段")
         return errors
     cost=data.get("budget",{}).get("cost_limit","")
     if (not isinstance(cost,str) or not re.search(r"×|\*|乘以|times|multiplicad",cost,re.I)
             or not re.search(r"成本|获客|CAC|cost|coste",cost,re.I)
             or not re.search(r"成交率|转化率|成单率|rate|tasa",cost,re.I)):
-        errors.append("成本上限缺少金额或计算公式，缺数据时用每单可承受获客成本 × 成熟合格线索成交率")
+        errors.append("advice.budget.cost_limit 成本上限缺少金额或计算公式，缺数据时用每单可承受获客成本 × 成熟合格线索成交率")
     for k in ("budget","scale"):
-        for v in data.get(k,{}).values():
+        for field,v in data.get(k,{}).items():
             text=unicodedata.normalize("NFKC",str(v))
             if re.search(r"\d|[%‰=]|[零〇一二三四五六七八九十百千万两]+(?:元|块|美元|条|天|倍|成)|百分之|立即(?:放量|加预算)",text):
-                errors.append("数字预算、止损与放量请用 --metrics 复算，缺数据时只写条件和公式")
-                return errors
+                errors.append(f"advice.{k}.{field} 数字预算、止损与放量请用 --metrics 复算，缺数据时只写条件和公式")
     return errors

@@ -25,6 +25,7 @@ def commands(modes):
     inp.add_argument("--input",type=Path,nargs="+")
     inp.add_argument("--lookup",type=Path,help="Directory with reviewed peers from confirm-market")
     p.add_argument("--ideas",type=int,nargs="+",help="Select I numbers for a separate, country-unknown creative plan")
+    p.add_argument("--full-plan",action="store_true",help="Request three to five drafts and all six sections even for a single reference")
     p.add_argument("--metrics",type=Path,help="Operator-supplied business metrics JSON")
     inp.add_argument("--url",nargs="+",help="up to eight public TikTok Top Ads detail URLs, requires --fetch")
     p.add_argument("--out",type=Path,required=True)
@@ -37,10 +38,22 @@ def commands(modes):
         p.add_argument("--"+k,type=Path)
     p.add_argument("--language")
 
-def wait(root,message):
+def step(root,code):
+    info={"reason_codes":[code],"exit_code":0 if code=="VERIFIED" else 2}
+    if root is not None:
+        write(root/"step.json",info)
+    print(n.dump(info))
+    return info["exit_code"]
+
+
+def wait(root,message,code="NEED_REVIEW"):
+    if (root/"review.json").is_file() and code in ("NEED_REVIEW","VALIDATION_FAILED"):
+        raw=read(root/"review.json")
+        if isinstance(raw,dict) and "drafts" in raw:
+            message+="\n\n"+delivery.rules()
     (root/"NEXT.md").write_text(message+"\n",encoding="utf8")
     print(message)
-    return 2
+    return step(root,code)
 
 def gallery(root,model,language):
     folder=root/"assets"
@@ -150,11 +163,21 @@ def prepare(a,analyze):
         if not q.exists():
             write(q,[dict(index=k,publisher=r["publisher"],excerpt=r["excerpt"],keyword=r["keyword"],
                           suggestion=r["suggestion"],decision="unknown",reason="") for k,r in enumerate(batch)])
-            return wait(root,message)
+            return wait(root,message,"NEED_SCREEN")
         marks=read(q)
-        if (len(marks)!=len(batch) or any(m.get("index")!=k or m.get("decision") not in research.STATES
-                or not assets.real(m.get("reason"),3) for k,m in enumerate(marks))):
-            return wait(root,message)
+        invalid=[]
+        if not isinstance(marks,list) or len(marks)!=len(batch):
+            invalid.append(q.name+" 请保留原始条数和列表结构")
+        for i in range(len(batch)):
+            item=marks[i] if isinstance(marks,list) and i<len(marks) and isinstance(marks[i],dict) else {}
+            if type(item.get("index")) is not int or item["index"]!=i:
+                invalid.append(f"{q.name}[{i}].index 保留原序号")
+            if not isinstance(item.get("decision"),str) or item["decision"] not in research.STATES:
+                invalid.append(f"{q.name}[{i}].decision 选 direct、adjacent、exclude 或 unknown")
+            if not assets.real(item.get("reason"),3):
+                invalid.append(f"{q.name}[{i}].reason 至少 3 个有效字符")
+        if invalid:
+            return wait(root,message+"\n"+"\n".join(invalid),"NEED_SCREEN")
         for r,m in zip(batch,marks):
             if any(m.get(k)!=r[k] for k in ("publisher","excerpt","keyword")):
                 raise ValueError("复核行发生变化，请只改 decision 和 reason")
@@ -168,7 +191,7 @@ def prepare(a,analyze):
         analyze(a.input,run,day,profile=cfg,task=a.task,decisions=root/"decisions.json")
     targets=[r for r in read(run/"snapshot.json")["observations"] if r["target"]]
     if not targets:
-        return wait(root,"没有合格目标。查看 "+run.name+"/summary.md，核实排除原因后在新目录重跑。")
+        return wait(root,"没有合格目标。查看 "+run.name+"/summary.md，核实排除原因后在新目录重跑。","NO_SELECTION")
     form=read(run/"delivery-template.json")
     del form["inputs"],form["task"]
     tips=[]
@@ -254,6 +277,8 @@ def check_context(root,state):
 
 def run(a,analyze):
     root=a.out
+    if a.full_plan and (a.task not in (None,"strategy") or not (handoff.locate(a) or (root/"strategy-job.json").is_file())):
+        raise ValueError("--full-plan is for a lookup strategy only")
     if a.ideas and (not a.lookup or a.task not in ("copy","strategy") or a.fetch or a.local or a.model):
         raise ValueError("Use --ideas only with --lookup and explicit copy or strategy, without media access")
     if (root/"strategy-job.json").is_file() or handoff.locate(a):
@@ -303,11 +328,11 @@ def run(a,analyze):
             write(root/"job.json",state)
     form=read(root/"review.json")
     if not isinstance(form,dict) or not isinstance(form.get("observations",[]),list):
-        return wait(root,"review.json 格式错误，请保留原始字段结构。")
+        return wait(root,"review.json 格式错误，请保留原始字段结构。","VALIDATION_FAILED")
     notes=form.pop("observations",[])
     for entry in notes:
         if not isinstance(entry,dict):
-            return wait(root,"observations 内应是按 key 分开的复核记录。")
+            return wait(root,"observations 内应是按 key 分开的复核记录。","VALIDATION_FAILED")
         entry["reviewer"]=form.get("reviewer","")
     plan=dict(form,inputs=state["inputs"],task=state["spec"]["task"])
     # Keep each attempt isolated. Never overwrite a prior report with an incomplete one.
@@ -318,7 +343,7 @@ def run(a,analyze):
     result=dest/"result"
     status=delivery.finalize(run,dest/"plan.json",result,root/"assets" if state["manifest"] else None,dest/"reviews.json")
     if status:
-        return wait(root,(result/"partial.md").read_text(encoding="utf8")+"请修正 review.json 后重跑。")
+        return wait(root,(result/"partial.md").read_text(encoding="utf8")+"请修正 review.json 后重跑。","VALIDATION_FAILED")
     status=delivery.verify(result)
     (root/"NEXT.md").write_text(("验收成功，报告在 "+dest.name+"/result/report.md" if not status else "报告复验未通过")+"\n",encoding="utf8")
-    return status
+    return step(root,"VERIFY_FAILED" if status else "VERIFIED")

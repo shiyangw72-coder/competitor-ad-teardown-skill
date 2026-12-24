@@ -25,6 +25,8 @@ def commands(modes):
     p.add_argument("--country",type=sources.market,required=True)
     p.add_argument("--platform",choices=["facebook","tiktok","both"],default="both")
     p.add_argument("--browser",type=Path,help="visible official detail records from this session")
+    p.add_argument("--google",type=Path,help="visible Google Ads Transparency records JSON (host-observed, no auto-scraping)")
+    p.add_argument("--linkedin",type=Path,help="visible LinkedIn Ad Library records JSON (host-observed, no auto-scraping)")
     p.add_argument("--tiktok",nargs="+",help="fetch up to 8 public Top Ads IDs or detail URLs")
     p.add_argument("--archive",action="store_true",help="search a third-party public Facebook archive for the first phrase")
     p.add_argument("--proxy",action="store_true",help="approved HTTPS_PROXY for the selected public hosts only")
@@ -43,7 +45,7 @@ def hit(s,terms):
         if re.search(r"[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]",word):
             if word in value:
                 return term
-        elif re.search(r"(?<!\w)"+re.escape(word)+(r"(?:s|es)?" if re.fullmatch("[a-z]{4,}",word) else "")+r"(?!\w)",value):
+        elif re.search(r"(?<!\w)"+re.escape(word)+(r"(?:s|es)?" if re.fullmatch(r"(?:[a-z']{2,} )*[a-z]{4,}",word) else "")+r"(?!\w)",value):
             return term
     return ""
 
@@ -117,6 +119,66 @@ def facebook(data,terms,cc):
                 source_url=FB+"?id="+aid,country=cc,market_basis="visible_search_filter",
                 observed_at=date.today().isoformat(),source_type="detail",is_active=True,
                 source_checked=True,keyword=term,evidence_basis="host_visible_dialog")
+
+
+def google_card(data,terms,cc):
+    """Validate one host-observed Google Ads Transparency creative record. Never fetches."""
+    if data.get("observed_at")!=date.today().isoformat():
+        raise ValueError("Only today's visible cards")
+    url=str(data.get("url") or "").strip()
+    m=re.fullmatch(r"https://adstransparency\.google\.com/advertiser/(AR[0-9]+)/creative/(CR[0-9]+)/?",url)
+    if not m:
+        raise ValueError("Invalid Google Ads Transparency URL")
+    aid=str(data.get("id") or "").strip()
+    if aid!=m.group(2):
+        raise ValueError("Mismatched Google creative ID")
+    seen_cc=str(data.get("country") or sources.region_code(str(data.get("country_seen") or ""))).upper()
+    if sources.region_code(seen_cc)!=seen_cc:
+        seen_cc="??"
+    publisher=str(data.get("publisher") or "").strip()
+    body=str(data.get("body") or "").strip()
+    if not publisher or len(publisher)>180 or not body or len(body)>5000:
+        raise ValueError("Missing Google advertiser or visible copy")
+    return dict(platform="google",id=aid,advertiser_id=m.group(1),publisher=publisher,body=body,
+                is_excerpt=True,source_url=url.rstrip("/"),country=seen_cc,
+                market_basis="host_visible_card",observed_at=date.today().isoformat(),
+                source_type="detail",is_active=None,source_checked=False,
+                evidence_basis="host_visible_google_card",keyword=hit(body,terms) or hit(publisher,terms))
+
+
+def linkedin_card(data,terms,cc):
+    """Validate one host-observed LinkedIn Ad Library detail record. Never fetches."""
+    if data.get("observed_at")!=date.today().isoformat():
+        raise ValueError("Only today's visible cards")
+    url=str(data.get("url") or "").strip()
+    m=re.fullmatch(r"https://(?:www\.)?linkedin\.com/ad-library/detail/([0-9]{6,25})/?",url)
+    if not m:
+        raise ValueError("Invalid LinkedIn Ad Library URL")
+    aid=str(data.get("id") or "").strip()
+    if aid!=m.group(1):
+        raise ValueError("Mismatched LinkedIn ad ID")
+    seen_cc=str(data.get("country") or sources.region_code(str(data.get("country_seen") or ""))).upper()
+    if sources.region_code(seen_cc)!=seen_cc:
+        seen_cc="??"
+    publisher=str(data.get("publisher") or "").strip()
+    body=str(data.get("body") or "").strip()
+    if not publisher or len(publisher)>180 or not body or len(body)>5000:
+        raise ValueError("Missing LinkedIn advertiser or visible copy")
+    return dict(platform="linkedin",id=aid,publisher=publisher,body=body,
+                is_excerpt=True,source_url="https://www.linkedin.com/ad-library/detail/"+aid,
+                country=seen_cc,market_basis="host_visible_card",
+                observed_at=date.today().isoformat(),source_type="detail",
+                is_active=None,source_checked=False,
+                evidence_basis="host_visible_linkedin_card",keyword=hit(body,terms) or hit(publisher,terms))
+
+
+def _load_card_list(path,label):
+    if not path.is_file() or path.stat().st_size>1000000:
+        raise ValueError("Limit "+label+" records to 1 MB")
+    data=json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data,list) or len(data)>24 or any(not isinstance(x,dict) for x in data):
+        raise ValueError("Expected an array of up to 24 "+label+" records")
+    return data
 
 
 def browser_row(d,terms,cc):
@@ -214,6 +276,12 @@ def run(a):
         if not isinstance(cards,list) or len(cards)>24 or any(
                 not isinstance(d,dict) or d.get("platform") not in platforms for d in cards):
             raise ValueError("Expected an array of up to 24 official detail records")
+    google_cards=_load_card_list(a.google,"Google Ads Transparency") if a.google else []
+    linkedin_cards=_load_card_list(a.linkedin,"LinkedIn Ad Library") if a.linkedin else []
+    if google_cards and "google" not in platforms:
+        platforms.append("google")
+    if linkedin_cards and "linkedin" not in platforms:
+        platforms.append("linkedin")
     urls=list(dict.fromkeys(top_url(u) for u in a.tiktok or []))
     routes=[route(t,a.country,platforms) for t in terms]
     ads,refs,log=[],[],[]
@@ -262,7 +330,11 @@ def run(a):
         if check("tiktok","official",lambda:sources.public_card(url,a.proxy,verify_copy=True)) in ("HTTP 403","HTTP 429"):
             break
     for d in cards:
-        check(d["platform"],"browser",lambda:browser_row(d,terms,a.country))
+        check(d["platform"],"browser",lambda d=d:browser_row(d,terms,a.country))
+    for d in google_cards:
+        check("google","google_visible",lambda d=d:google_card(d,terms,a.country))
+    for d in linkedin_cards:
+        check("linkedin","linkedin_visible",lambda d=d:linkedin_card(d,terms,a.country))
     if a.archive:
         try:
             ids=archive_search(terms[0],a.proxy)
@@ -302,9 +374,14 @@ def run(a):
         lines+=["","## 下一步由 AI 执行","","打开官方入口，核对实际筛选，查单条详情。搜索摘要不能当正文。保存本批证据，在新目录汇总。",""]
         for item in routes:
             for p in missing:
-                lines+=["- ["+p+" · "+n.md(item["term"])+"]("+item[p]+")"]
-                if p=="tiktok":
-                    lines+=["- "+n.md(item["search"])]
+                if p in item:
+                    lines+=["- ["+p+" · "+n.md(item["term"])+"]("+item[p]+")"]
+                    if p=="tiktok":
+                        lines+=["- "+n.md(item["search"])]
+                elif p=="google":
+                    lines+=["- [google · "+n.md(item["term"])+"](https://adstransparency.google.com/?region="+a.country+")"]
+                elif p=="linkedin":
+                    lines+=["- [linkedin · "+n.md(item["term"])+"](https://www.linkedin.com/ad-library/home)"]
     lines+=["","按原始详情复核业务相关性。答复给原文短摘、译意和链接。需要报告请用 run 继续。"]
     (a.out/"NEXT.md").write_text("\n".join(lines)+"\n",encoding="utf8")
     print(json.dumps(result,ensure_ascii=False))

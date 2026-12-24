@@ -57,7 +57,7 @@ def page(req,a,p,term,token,layer,page_no,log):
         return items
     items=market.attempt(req,p,market.REPO,"search",read) or []
     if len(req.log)>step:
-        log.append(dict(platform=p,term=term,layer=layer,initial=len(items),check=step,page=page_no))
+        log.append(dict(platform=p,term=term,layer=layer,initial=len(items),check=len(req.log)-1,page=page_no))
     return items,more[0] if more else ""
 
 
@@ -188,29 +188,77 @@ def collect(req,a,platforms,cfg,progress,log,skips,seen,used,add,rows):
             (progress["remaining"][p] if p in streams else []))
 
 
+def distinct_links(records,cfg,goal,platforms):
+    if goal<=0:
+        return []
+    # Different URLs may reprint a post. Keep one per source ID or matching publisher/copy.
+    accepted=[]
+    seen=set()
+    posts=set()
+    for item in records:
+        marks={ex.identity(item),ex.key(item)}
+        ids=market.meta_ids([item])
+        if seen & marks or posts & ids or ex.reason(item,cfg):
+            continue
+        seen.update(marks)
+        posts.update(ids)
+        accepted.append(item)
+    if len(accepted)<=goal:
+        return accepted
+    picked=accepted[:goal]
+    for p in platforms:
+        if not any(x["platform"]==p for x in picked):
+            other=next((x for x in accepted if x["platform"]==p),None)
+            if other:
+                picked[-1]=other
+    return picked
+
+
 def run(req,a,platforms,cfg,progress,initial,ideas,hints):
-    rows,skips,log=[],[],[]
+    carried=[item for item in initial if item.get("country_basis")=="official_api"]
+    fresh_initial=[item for item in initial if item.get("country_basis")!="official_api"]
+    rows,skips,log=list(carried),[],[]
     used=set(progress["visited"])
     seen=set(progress["fingerprints"])
+    for item in carried:
+        seen.update((ex.identity(item),ex.key(item)))
+        used.update("facebook/post/"+i for i in market.meta_ids([item]))
+        if item.get("platform")=="tiktok":
+            tid=str(item.get("id") or "")
+            if tid.isdigit():
+                used.add("tiktok/ad/"+tid)
     def add(hit):
+        if len(rows)>=a.goal:
+            return
         key=ex.identity(hit)
         link=ex.key(hit)
         if key in seen or link in seen or ex.reason(hit,cfg):
             skips.append(dict(platform=hit["platform"],cause="duplicate_or_filtered",source_url=hit["source_url"]))
             return
+        ids=market.meta_ids([hit])
+        if ids & market.meta_ids(rows):
+            skips.append(dict(platform=hit["platform"],cause="duplicate_post",source_url=hit["source_url"]))
+            return
+        used.update("facebook/post/"+i for i in ids)
         rows.append(hit)
         checkpoint(a,req,rows)
         seen.update((key,link))
-    for item in initial:
+    # Preserve one slot for an untested second platform if a supplied list fills the goal.
+    fresh_initial=distinct_links(fresh_initial,cfg,max(0,a.goal-len(rows)),platforms)
+    stalled=[]
+    if (fresh_initial and len(rows)+len(fresh_initial)==a.goal
+            and len({i["platform"] for i in rows+fresh_initial})<len(platforms)):
+        stalled.append(fresh_initial.pop())
+    for item in fresh_initial:
         add(item)
     a.lookup_plan=cfg
-    a.other_leads=[]
+    a.other_leads=list(getattr(a,"other_leads",[]))
     public_cards.collect(req,a,platforms,cfg,add,rows)
     progress["collection"]=public_cards.topic(a,cfg)
-    progress["lead_count"]=0
+    progress["lead_count"]=len(a.other_leads)
     progress["catalog_only"]=a.catalog_only
     if len(rows)<a.goal:
-        a.other_leads=public_cards.leads(req,a,platforms,cfg)
+        a.other_leads.extend(public_cards.leads(req,a,platforms,cfg))
         progress["lead_count"]=len(a.other_leads)
     if a.catalog_only:
         progress.update(visited=sorted(used),fingerprints=sorted(seen))
@@ -218,8 +266,17 @@ def run(req,a,platforms,cfg,progress,initial,ideas,hints):
     if len(rows)<a.goal:
         collect(req,a,platforms,cfg,progress,log,skips,seen,used,add,rows)
     if len(rows)<a.goal and req.count<req.budget:
+        public_cards.collect(req,a,platforms,cfg,add,rows,supplement=True)
+    if len(rows)<a.goal and req.count<req.budget:
+        import public_directories
+        public_directories.collect(req,a,cfg,platforms,hints,add,rows)
+        progress["lead_count"]=len(a.other_leads)
+    if len(rows)<a.goal and req.count<req.budget:
         ex.suggestions(req,a,cfg,platforms,hints,ideas)
         progress["lead_count"]=len(a.other_leads)
+    for item in stalled:
+        if len(rows)<a.goal:
+            add(item)
     progress.update(visited=sorted(used),fingerprints=sorted(seen))
     return rows,skips,log
 
@@ -229,6 +286,8 @@ def annotate(state,rows,goal,cap):
     state["volume"]=dict(goal=goal,candidates=len(rows),met=met,request_budget=cap,
         checks=len(state["checks"]),single_details=sum(r.get("detail_checked") is True for r in rows),
         public_cards=sum(r.get("card_checked") is True for r in rows),
+        verified_region_lists=sum(bool(r.get("region_codes")) for r in rows),
+        discovery=dict(Counter(r["discovered_via"] for r in rows if r.get("discovered_via"))),
         other_leads=state["progress"].get("lead_count",0),sources=dict(Counter(r["provider"] for r in rows)),
         pages=len(state["searches"]),unchecked=len(state["progress"].get("unchecked",[])),advertiser_labels=len({d.norm(r["publisher"]) for r in rows}))
     if rows and not met:
@@ -242,7 +301,7 @@ def spreadsheet(path,records,indices,stage):
         writer=csv.writer(f)
         writer.writerow(["number","stage","platform","country","country_basis","publisher",
                          "matched_term","matched_in","copy_excerpt","source","evidence","id",
-                         "url","page","first_seen","observed_at"])
+                         "url","page","first_seen","observed_at","matched_field","region_codes","discovered_via"])
         for i,r in zip(indices,records):
             ident=str(r.get("archive_id") or r.get("id") or "")
             if ident.isnumeric():
@@ -250,5 +309,6 @@ def spreadsheet(path,records,indices,stage):
             values=[i,stage,r["platform"],r["country"],r["country_basis"],r["publisher"],
                     r["matched_term"],r["matched_in"],r["body"] if r["source_type"]=="historical" else n.excerpt(r["body"]),
                     r["provider"],"public_card" if r.get("card_checked") else "detail",
-                    ident,r["source_url"],r.get("page",""),r.get("first_seen",""),r.get("observed_at","")]
+                    ident,r["source_url"],r.get("page",""),r.get("first_seen",""),r.get("observed_at",""),r.get("matched_field",r["matched_in"]),
+                    " ".join(r.get("region_codes",[])),r.get("discovered_via","")]
             writer.writerow([n.safe_cell(v) for v in values])

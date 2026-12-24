@@ -105,9 +105,11 @@ def fetch(url,kind,proxy_hosts=(),origin=None,*,market_route=None):
             c._create_connection=lambda *args,**kwargs:socket.create_connection((ip,443),timeout=10)
         try:
             c.request("GET",(p.path or "/")+("?"+p.query if p.query else ""),
-                      headers={"User-Agent":"AdReview/3.10","Accept-Encoding":"identity"})
+                      headers={"User-Agent":"AdReview/3.11","Accept-Encoding":"identity"})
             resp=c.getresponse()
             if resp.status in (301,302,303,307,308) and resp.getheader("Location"):
+                if origin=="www.facebook.com":
+                    raise ValueError("Official detail not visible")
                 url=urljoin(url,resp.getheader("Location"))
                 continue
             if (origin=="www.adsrepository.com" and resp.status in (502,503,504) and

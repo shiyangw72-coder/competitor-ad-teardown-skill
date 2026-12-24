@@ -1,4 +1,152 @@
-# v3.10.1 验收说明 · 2026 年 12 月 23 日
+# v3.14.0 验收说明 · 2026 年 12 月 23 日
+
+## v3.14.0 增强与教程补齐验收
+
+运行环境：Windows，Python 3.12.10。在 v3.13.0 实测基础上新增：`--from-relay` 零重查续跑、多文件 `--browser-import`（支持 Meta / TikTok / Google / LinkedIn）、`prepare-browser` 链接与模板生成器、`scripts/insights.py` 自动竞品速览与零外部资源离线可视化看板 `peers-board.html`、`doctor` 四渠道体检面板、`test-api` 只读探测，以及完整新手配置教程 [references/setup-guide.md](references/setup-guide.md) 与效果样张 [examples/relay-report-example.md](examples/relay-report-example.md)。
+
+### 2026-12-24 深度增强升级 + 四渠道逐项强化实测汇总（Phase 1–4）
+
+- **离线全量回归（Windows / Python 3.12.10）**：`test_legacy` ALL PASS，`test_audit` 16/16，`unittest discover` **539 tests OK（skipped=7 openssl）**，`check_tiktok_v330` 22/22，`check_v333` 22/22（含新增多语言 Hook/赛道识别/高频词、课程防物理词串台、候选阶段 `NEXT.md` 跨号同文提醒、三档预算 + A/B 矩阵 + 离线 `media-plan.html` 安全与 `.kw-chip` 测试）。
+- **后半段全链路升级实测（`plan-ad` v2，全本地 0 联网，自动产出 `media-plan.json` / `media-plan.md` / 零外链 `media-plan.html`）**：
+  - `US wicker basket`（13 条复核同行，6 品牌，`--aov 58 --margin 0.55 --currency USD`）：识别赛道 **`physical_home`（家居收纳 / 工艺品）**，Hook 分布 `材质工艺 10 / 疑问钩子 2 / 直白卖点 1`，高频词 `amish(7) / woven(7) / large(4) / laundry(3) / hamper(3)`，对标 `R10 · Amish Baskets · 328d`，保本 CPA `31.90 USD`，三档预算（保守 `63.80 USD` / 标准 `143.55 USD` / 扩量预备 `239.25 USD`），`media-plan.html` 20,613 字节、0 外链。
+  - `GB dress`（8 条复核同行，7 品牌，`--aov 48 --margin 0.60 --currency GBP`）：识别赛道 **`physical_apparel`（服饰鞋包 / 穿搭）**，Hook 分布 `直白卖点 6 / 材质工艺 2`，高频词 `midi(3) / bodycon(2) / brown(2) / long(2) / neck(2)`，对标 `R7 · Mew Mews Luxe · 556d`，标缺 `tiktok`，保本 CPA `28.80 GBP`，三档预算（保守 `57.60 GBP` / 标准 `129.60 GBP` / 扩量预备 `216.00 GBP`），`media-plan.html` 20,408 字节、0 外链。
+  - `BR curso`（29 条复核同行，未传 `--aov`/`--margin`）：识别赛道 **`digital_course_saas`（数字课程 / SaaS / 培训）**，葡语 Hook 分类生效（`直白卖点 18 / 促销优惠 6 / 疑问钩子 3 / 场景痛点 2`），高频词 `cursos(13) / aprender(3) / gratuito(3) / senac(3)`，**0 处物理商品禁用词**（不含 `材质纹理`/`穿戴`/`柳编`/`面料`/`开箱`/`包装`），零虚构金额（仅公式与命令），`media-plan.html` 17,955 字节、0 外链。
+- **真实联网实测（均零 Scavio 调用，零密钥）**：
+  - **Phase 1（渠道 1 官方公开 API）**：`test-api --country DE --platform all`（Snapchat `ok` 10 条 5,094 ms，Meta/TikTok `skipped` 带中文提示）；`test-api --country US --platform all`（3 平台全数干净拦为 `unsupported_country`）；`DE` 4 品牌（Zalando/ASOS/SHEIN/Mango）Snapchat 免密钥 **`30 / 30` 达标**（12 次请求，3 发布者，自动跳过 Ch2–4）。
+  - **Phase 2（渠道 2 免费公开 `lookup`）**：`BR curso` **`30 / 30` 达标**（FB 15 + TT 15，28 发布者，36/78 请求，自动跳过 Ch3–4，复核留 29 条并生成看板）；`GB dress` 1/30（`ad_repository:1`，`sprites.ai` 404）；`US wicker basket` 0/30（9 源全读无错，精准归因 `filtered_out:6` / `all_filtered_or_duplicate`）；`DE Zalando --platform all` **真实 Ch1→Ch2 交接 9/30**（Snapchat 7 + FB 1 + TT 1，3 平台全命中 `missing: []`）。
+  - **Phase 3（渠道 3 宿主浏览器可见导入）**：英国女装 `GB dress` 正常浏览官方 Meta 广告库（约「超过 50,000 条结果」，提取 29 张可见卡），通过 `--from-relay` 零重查续跑（`checks: 0`）由 1 条升至 **11 条候选**（Ch3 `host_browser_meta:10`，中文日期 `开始投放` 自动解析，标题回退救回 7/7 真实女装），人工复核留 **8 条 / 7 品牌**（**5 条 `90d+` 长跑常青**），生成 `peers-board.html`（21,595 字节，零外链，含 Hook/时长筛选及 CSV/MD 导出）；TikTok 诚实标缺（`missing: ["tiktok"]`）。
+  - **Phase 4（渠道 4 Scavio 付费增强，默认关，经用户授权实盘真跑）**：基于美国柳编篮 `--from-relay` 续跑（`--scavio-approved --scavio-max-credits 2`），13 秒内实耗 **2 / 2 积分**（账户剩余 **120**），新增 **16 条**去重候选（过滤/去重 26 条），总候选从 **11 → 27 / 30**；`diagnostic.json` 零检索词泄露，全部输出文件 **`SCAVIO_API_KEY` 零泄密**；人工复核保留 **13 条真实商业柳编篮广告 / 6 个独立发布者**（Ch3 `host_browser_meta: 8` + Ch4 `scavio_api: 5`，**13/13 含有效日期，其中 7 条 `90d+` 长跑常青**），生成 `peers-board.html`（27,734 字节，零外链）。离线模拟另全覆盖 429 部分保留立即停跑、余额耗尽与计费异常熔断、401 鉴权失败、`redaction_failed` 禁吞。
+- **未测受控路径披露**：实盘带密钥的 `META_AD_LIBRARY_TOKEN` 与带审批凭据的 `TIKTOK_COMMERCIAL_TOKEN` 未在本轮联网调用，仅完成离线契约与错误/脱敏回归验证（**Snapchat 免密钥官方 API、免费 `lookup`、宿主浏览器可见导入、付费 Scavio 现均已完成真实联网实测**）。
+
+## 历史记录：v3.13.0 默认四渠道接力试验（2026 年 12 月 23 日）
+
+运行环境：Windows，Python 3.12.10。无广告 API 密钥、无 Scavio 调用。
+
+### 美国柳编篮真实四渠道接力实测（2026-12-23）
+
+命令：`lookup --country US --term "wicker basket" --term "willow basket" --platform facebook --goal 30 --browser-import us-wicker-browser.json`
+
+| 顺序 | 渠道 | 状态 | 新增（去重） | 过滤/去重 | 累计 | 说明 |
+|---:|---|---|---:|---:|---:|---|
+| 1 | 官方公开 API | `skipped` | 0 | 0 | 0 | `meta_official_commercial_unsupported_country`（US 不开放商业广告 API） |
+| 2 | 免费公开 `lookup` | `no_match` | 0 | 0 | 0 | 18 次公开来源请求全部读取成功（`bigspy.com` 5/5、`adsrepository.com` 9/9、`openadlibrary.com` 1/1、`sprites.ai` 1/1、`whatscales.io` 1/1、`mediaadslibrary.com` 1/1），无合格 US 柳编篮样本 |
+| 3 | 宿主浏览器可见导入 | `ok` | **11** | 9 | **11** | 宿主正常浏览 Meta 广告资料库（`country=US&q=wicker basket`，界面显示约 440 条结果，提取 20 张可见卡片）后导入，去重/过滤 9 条 |
+| 4 | Scavio（付费可选，默认关） | `awaiting_user_approval` | 0 | 0 | 11 | 差 19 条，预计消耗 **1 积分**（`1 积分/次`）；未自动调用，输出 `AWAITING_SCAVIO_APPROVAL` 等待用户确认 |
+
+- **人工 `confirm-market` 复核**：11 条候选中剔除古董孤品（#3）、零食礼篮故事（#4）与拼图（#11），保留 **8 条**真实商业编织篮广告（3 个发布者名称：`Ourlittlepieceofidahome和Creator Finds IQ`、`Amish Baskets`、`The Basket Lady`），生成 `peers.json`、`peers.csv` 与含接力明细表的 `reference.md`。
+- **说明**：第 3 渠道仅为正常浏览官方公开页面后导入可见卡片，零脚本批量抓取、零绕反爬。未在开源包内内置无头爬虫。
+
+## 历史记录：v3.12.0 官方公开 API 优先试验（2026 年 12 月 23 日）
+
+运行环境：Windows，Python 3.12.10。无浏览器、无登录、无广告 API 密钥、无 Scavio 调用。
+
+### 免密钥官方 API 实测（2026 年 12 月 23 日）
+
+| 案例 | 命令口径 | 请求次数 | 官方 API 命中（去重） | 复核保留 | 退出码 | 结果 / 边界 |
+|---|---|---:|---:|---:|---:|---|
+| 德国 Zalando（Snapchat 官方） | `--country DE --term Zalando --platform snapchat --official-only --goal 30` | 4 | 7（`official_api`，4 页共 40 条原始预览去重后） | 5（抽核 `confirm-market` 生成 `peers.json`/`peers.csv`） | 2 (`BELOW_GOAL`, `NEED_REVIEW`) | 免密钥真实连通 `adsapi.snapchat.com`，过滤 `impressions_map["de"] > 0`；同文案版本按 identity 去重 |
+| 英国 Snapchat 区域拦截 | `--country GB --term dress --platform snapchat --official-only` | 0 | 0 | - | 2 (`GAP_PLATFORM`, `NOT_ATTEMPTED`) | 拦截并返回 `snapchat_official_commercial_unsupported_country`（实测初探 `GB` 返回 HTTP 400） |
+| 美国 Snapchat 区域拦截 | `--country US --term "willow basket" --platform snapchat --official-only` | 0 | 0 | - | 2 (`GAP_PLATFORM`, `NOT_ATTEMPTED`) | 拦截并返回 `snapchat_official_commercial_unsupported_country`（实测初探 `US` 返回 HTTP 400） |
+| 英国女装（无 Token 严格官方） | `--country GB --term dress --official-only --goal 40` | 0 | 0 | - | 2 (`GAP_PLATFORM`, `BELOW_GOAL`, `NOT_ATTEMPTED`) | 零第三方请求；返回 `meta_official_token_missing`、`tiktok_official_token_missing` |
+| 美国柳编篮（无 Token 严格官方） | `--country US --term "willow basket" --official-only --goal 40` | 0 | 0 | - | 2 (`GAP_PLATFORM`, `BELOW_GOAL`, `NOT_ATTEMPTED`) | 零第三方请求；返回 `meta_official_commercial_unsupported_country`、`tiktok_official_commercial_unsupported_country` |
+
+> 说明：未提供 `META_AD_LIBRARY_TOKEN` 或 `TIKTOK_COMMERCIAL_TOKEN` 时，Meta/TikTok 官方 API 通道仅通过 `tests/test_v3120.py` 离线契约回归验证，未做带密钥联网实测；Snapchat 免密钥实测初探时发现 `GB`/`US` 返回 HTTP 400、`DE` 返回 HTTP 200 且使用 `impressions_map`（希腊为 `el`）与 `paying_advertiser_name` 等 snake_case 字段，已据此完成适配与回归更新。
+
+## 历史基线：v3.11.0 免费检索试验（Linux，2026 年 12 月 23 日）
+
+当前文件沿用 3.11.0 版本号。原版结果见下节。这里列出开发期间在 Linux 上用 Python 发起的真实查询。未启用浏览器、登录或广告服务密钥，无 Scavio 调用。按北京时间记录日期。各批独立查找，未将第二轮或他国结果加进首轮。广告有明确的市场记录也可能在其他地区出现。
+
+| 案例 | 目标 | Facebook 保留 | TikTok 保留 | 主要依据 |
+|---|---:|---:|---:|---|
+| 英国女装 | 40 | 4 | 1 | 三条第三方定向记录、一条展示记录和一条官方多地记录 |
+| 美国柳编篮 | 40 | 0 | 0 | 公开检索无合格样本。单凭 wicker 或 woven 不足以证明柳条 |
+| 巴西课程 | 45 | 20 | 12 | 45 条存档候选，排除词义不符、泛提及等 |
+| 巴西房产服务 | 45 | 28 | 3 | 45 条存档候选，剔除金融产品和相邻服务等。某个详情返回 503，未计入 |
+| 英国手游 | 60 | 32 | 8 | BigSpy 公开卡片 |
+| 美国手游 | 100 | 32 | 1 | BigSpy 公开卡片 |
+
+以上是复核保留数。公开卡片有地区标签，不能证明品牌单独定向该国。部分素材有不同语言版本。美国和英国的集合存在相同编号，不跨市场加总。补查英国女装时另给 9 个 TikTok 链接，核实 1 个目标市场详情，该项没有补进 5 条单轮成绩。未达到稳定的 30 条门槛。
+
+### 复测方式
+
+把对应 JSON 存到项目外的文件。国家用两位代码，命令从解压后的项目目录执行，每次使用新目录。默认只用 Python 标准库。小词可能为零，来源改版或网络问题会导致数字变化。提交链接的单独核验不作为自动发现成绩。
+
+**英国女装**　`../brit.json`
+
+```json
+{"local": ["dress", "dresses", "womenswear", "women's clothing"], "aliases": ["blouse", "leggings", "skirt", "suit", "jeans", "women's", "dress", "trousers", "bodysuit", "shapewear"], "brands": ["Halara UK", "The Walk In Wardrobe Online", "Cider", "Blakely Clothing Co", "Fashion Nova", "Suertella", "Halara", "White Fox Boutique", "SHEIN Curve", "SHEIN"], "exclude": ["address", "dress shoes", "wedding dress cleaning", "dressing room", "dress code", "dressing table", "fancy dress", "children", "doll", "kids"], "topic": "womens-clothing", "context": ["fashion", "womenswear", "midi dresses"]}
+```
+
+```sh
+python scripts/teardown.py lookup --country GB --term "women's clothing" --goal 40 --category fashion --recipe ../brit.json --out ../run-brit
+```
+
+**美国柳编篮**　`../us.json`
+
+```json
+{"local":["willow basket","wicker basket","willow baskets","wicker baskets"],"aliases":["woven basket","wicker","willow","laundry hamper"],"require":["willow","wicker","woven","handwoven"],"exclude":["basketball","basket battle","shopping cart","corn kernels","course and kit","sweater","weaving class"],"topic":"laundry hamper","context":["storage basket","woven basket"],"brands":["Amish Baskets","The Basket Lady"]}
+```
+
+```sh
+python scripts/teardown.py lookup --country US --term "willow basket" --goal 40 --recipe ../us.json --out ../run-us
+```
+
+**巴西课程**　`../curso.json`
+
+```json
+{"local":["curso","cursos"],"aliases":["capacitação","aulas online"],"require":["curso","cursos","capacitação","aulas","curso online"],"exclude":["concurso público","curso de vida","percurso","no curso da"]}
+```
+
+```sh
+python scripts/teardown.py lookup --country BR --term curso --goal 45 --catalog off --recipe ../curso.json --out ../run-curso
+```
+
+**巴西房产服务**　`../imovel.json`
+
+```json
+{"local":["imóvel","imóveis"],"aliases":["apartamento","apartamentos"],"require":["imóvel","imóveis","apartamento","apartamentos"],"exclude":["curso","corretores","tráfego pago","empréstimo","consultoria de marketing"]}
+```
+
+```sh
+python scripts/teardown.py lookup --country BR --term imóvel --goal 45 --catalog off --recipe ../imovel.json --out ../run-imovel
+```
+
+**美国手游**　`../games.json`
+
+```json
+{"local":["game","games","gaming","mobile game","gameplay","play","gamer"],"aliases":["puzzle","merge","RPG","strategy","kingdom","match","battle","level","arcade","simulation"],"exclude":["gaming chair","video game console","gift card"]}
+```
+
+```sh
+python scripts/teardown.py lookup --country US --term "mobile games" --goal 100 --catalog games --catalog-only --recipe ../games.json --out ../run-games
+```
+
+英国手游用相同配方，将美国手游命令的 `US` 换为 `GB`，目标改为 `60` 并更换输出目录。阅读 `NEXT.md` 与 `candidates.csv` 后，运行 `python scripts/teardown.py confirm-market --out ../run-brit --keep`，在末尾补实际保留编号。不要套用其他轮次的序号。复核结果保存在 `peers.json`。
+
+离线运行 `python -B tests/run_tests.py`。新增 `tests/test_search_coverage.py` 验证地区名单、可见广告标题、发现页与原页一致性、重复记录、手动链接输入与请求上限。单元测试使用虚构样例，不能代替联网实测。
+
+## 3.11.0 原版的英国女装与宿主搜索
+
+2026 年 12 月 23 日（北京时间）。使用可联网的 Linux Python 环境，无浏览器、无平台登录、无广告 API 密钥，未使用 Scavio。以下按开发期间独立轮次记录。目标 40 条为 Facebook 和 TikTok 合计。只有产品、市场和来源均核对过的记录才计数。
+
+| 实际操作 | 检查次数 | 英国 Facebook | 英国 TikTok | 解释 |
+|---|---:|---:|---:|---|
+| v3.10.1 对照 | 15 | 1 | 0 | women's clothing 和 womenswear 在 Ad Repository 均为零。dress 找到一条 Temu Europe。另有图库返回 404 |
+| 扩展商品词和来源 | 39 | 1 | 0 | 另查 dresses、maxi dress、midi dress、women's fashion、blouse，补查服装分类。两平台各读五页 BigSpy。dress 与 dresses 指向同一编号 |
+| 使用 --follow-up 补查 | 39 | 新增 0 | 新增 0 | 续查 leggings、skirt、women's jeans、cardigan、jumpsuit、bikini、bra、swimwear。两条 Sprites 单页进入独立创意区，其中一个额外图库请求返回 404 |
+
+两次出现的 [Temu Europe 存档](https://www.adsrepository.com/ads/1e9eab91-2a3e-425d-83ed-850e807c4f88) 去重后只有一条。来源标签只能证明观察到的展示地。[JD Williams](https://www.sprites.ai/jd-williams-ads/ad/2518299515297608) 和 [Club L London](https://www.sprites.ai/club-l-london-ads/ad/1037734035481631) 的来源页、Meta 编号、回链、署名和正文可交叉核对。单独测试其中一条广告的 Facebook 官方链接时收到 HTTP 403，停止该站访问。两个镜像均缺国家依据。两次读取相同详情只计两条参考，不加到英国结果中。
+
+在真实查询目录中，分别选择一条已复核英国样本和一条跨市场创意，完成单稿、素材建议、报告生成和文件复验。没有执行真实投放或声称实看视频。本轮没有复现豆包环境中的超时和 503。超时、网关重试、拒绝不重试、官方弹窗核对及冲突都另用虚构页面做了离线测试。
+
+### 如何复查
+
+1. 复现基线配方时将 local 设为 `["women's clothing", "womenswear"]`，aliases 设为 `["dress"]`。按英国当地品名继续拓展。按不同业务边界填写 require 和 exclude，检查邻品与男女款误匹配。
+2. 运行 `python scripts/teardown.py lookup --country GB --term "women's clothing" --recipe ../uk.json --goal 40 --out ../uk`。读取 `diagnostic.json` 的 coverage、reason_codes 和 `NEXT.md`。按当次实际编号复核，不能照抄此前编号。
+3. 补查新词使用新目录和 `--follow-up ../uk`。允许宿主搜索时，按[公开检索说明](references/public-lookup.md)提交本次实际找到的地址。禁止绕过访问限制。
+4. 离线运行 `python -B tests/run_tests.py`。`tests/test_v3110.py` 单独覆盖来源失败、回流、单例简版、语境提醒和字段聚合。旧版验收记录保留如下。
+
+## 3.10.1 文档修订
 
 本次修订同步了中英文 README 和下方的实测记录。联网数据来自 v3.10.0 的各次独立查询，数量按 Facebook 和 TikTok 合计。v3.10.1 沿用原有查询逻辑。
 

@@ -12,7 +12,7 @@ from research import read
 
 STORE = "peer-index-v1"
 FIELDS = ("provider","platform","country","country_basis","source_type","source_checked","reference_only",
-          "source_url","publisher","observed_at","first_seen","matched_in","matched_term","archive_id","id","detail_checked","card_checked","country_code3","collection","page")
+          "source_url","publisher","observed_at","first_seen","matched_in","matched_term","archive_id","id","detail_checked","card_checked","country_code3","collection","page","region_codes","region_label","evidence_basis","matched_field","discovered_via")
 
 
 def directory(parent, create=False):

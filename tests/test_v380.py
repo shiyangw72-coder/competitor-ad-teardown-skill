@@ -225,7 +225,7 @@ class Flow(old.Local):
 
     def test_missing_advice(self):
         self.query([self.archive],[1])
-        self.command("--lookup",self.search)
+        self.command("--lookup",self.search,"--full-plan")
         form=self.fill()
         del form["advice"]["creative"]
         n.write_json(self.case/"review.json",form)
@@ -277,7 +277,7 @@ class Flow(old.Local):
 
     def test_default_formula_and_scope(self):
         self.query([self.archive],[1])
-        self.assertEqual(self.command("--lookup",self.search),2)
+        self.assertEqual(self.command("--lookup",self.search,"--full-plan"),2)
         self.assertIn("成交率",read(self.case/"review.json")["advice"]["budget"]["cost_limit"])
         self.fill()
         self.assertEqual(self.command(),0)

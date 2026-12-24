@@ -31,8 +31,22 @@ def commands(modes):
     p=modes.add_parser("lookup",help="Search public sources without a browser or API key")
     p.add_argument("--term",action="append",required=True,help="public phrase, up to four aliases")
     p.add_argument("--country",required=True,type=sources.market)
-    p.add_argument("--platform",choices=("facebook","tiktok","both"),default="both")
+    p.add_argument("--platform",choices=("facebook","tiktok","snapchat","google","linkedin","both","all"),default="both")
+    p.add_argument("--official-apis",choices=("auto","on","off"),default="auto",
+                   help="Use official public ad library APIs first (Meta EU/GB, TikTok EEA/GB, Snapchat keyless)")
+    p.add_argument("--open-dataset",type=Path,
+                   help="Optional local JSON/JSONL open dataset with an allowlisted license (CC-BY/MIT/Apache-2.0)")
+    p.add_argument("--from-relay",type=Path,
+                   help="Resume from a prior relay directory without re-running Channels 1-2 (verifies audit_digest)")
+    p.add_argument("--browser-import",type=Path,action="append",
+                   help="Relay Channel 3: host-browser visible official Meta/TikTok/Google/LinkedIn cards JSON (repeatable, up to 8 files)")
+    p.add_argument("--scavio-approved",action="store_true",
+                   help="Relay Channel 4: explicit user approval to call paid Scavio (1 credit/call) only if Channels 1-3 fall short")
+    p.add_argument("--scavio-max-credits",type=int,default=0,
+                   help="Maximum approved Scavio credits (1..30) when --scavio-approved is set")
     p.add_argument("--links",type=Path,help="optional URLs found by host search, one per line")
+    p.add_argument("--links-only",action="store_true",help="Check supplied Facebook, Sprites or TikTok links without new searches")
+    p.add_argument("--host-evidence",type=Path,help="Optional visible Facebook dialogs paired with official URLs in --links")
     p.add_argument("--host-tools",nargs="*",choices=("search","read","browser"),default=None,
                    help="available tools reported by the AI host. No browser is launched")
     p.add_argument("--official-only",action="store_true",help="never request a third-party archive")
@@ -70,35 +84,48 @@ def pipi_url(url):
     return PP+quote(slug.lstrip("/"),safe="/-")
 
 
-def links(path,platforms,official):
-    result={p:[] for p in ("tiktok","facebook","pipiads")}
+def links(path,platforms,official,goal=None):
+    import host_links
+    result={p:[] for p in ("tiktok","facebook","pipiads","meta")}
     if not path:
         return result
     if not path.is_file() or path.stat().st_size>32768:
         raise ValueError("Expected a small list of public links")
     lines=path.read_text(encoding="utf-8-sig").splitlines()
-    if len(lines)>30:
-        raise ValueError("At most 30 search results")
-    for raw in lines:
-        url=raw.strip()
-        if not url:
-            continue
-        if len(url)>2048 or re.search(r"[\x00-\x20\\]",url):
-            raise ValueError("One public detail URL per line")
-        u=urlsplit(url)
-        clean=u._replace(query="",fragment="").geturl()
-        if url.startswith(d.TK):
-            key,value="tiktok",d.top_url(url)
-        elif not official and re.fullmatch(re.escape(d.ARCHIVE)+r"ad/[0-9]{6,25}/?",clean):
-            key,value="facebook",clean.rstrip("/").split("/")[-1]
-        elif not official and pipi_url(clean):
-            key,value="pipiads",pipi_url(clean)
-        else:
-            raise ValueError("Unsupported link. Use only allowed public detail pages")
-        if ("tiktok" if key=="pipiads" else key) not in platforms:
-            raise ValueError("Link outside requested platform")
-        if value not in result[key] and len(result[key])<4:
-            result[key].append(value)
+    limit=100 if goal else 30
+    if len(lines)>limit:
+        raise ValueError(f"At most {limit} search results")
+    errors=[]
+    for index,raw in enumerate(lines,1):
+        try:
+            url=raw.strip()
+            if not url:
+                continue
+            if len(url)>2048 or re.search(r"[\x00-\x20\\]",url):
+                raise ValueError("One public detail URL per line")
+            u=urlsplit(url)
+            clean=u._replace(query="",fragment="").geturl()
+            if host_links.canonical(url,official):
+                key,value="meta",host_links.canonical(url,official)
+            elif url.startswith(d.TK):
+                key,value="tiktok",d.top_url(url)
+            elif not official and re.fullmatch(re.escape(d.ARCHIVE)+r"ad/[0-9]{6,25}/?",clean):
+                key,value="facebook",clean.rstrip("/").split("/")[-1]
+            elif not official and pipi_url(clean):
+                key,value="pipiads",pipi_url(clean)
+            else:
+                raise ValueError("Unsupported link. Use only allowed public detail pages")
+            if {"pipiads":"tiktok","meta":"facebook"}.get(key,key) not in platforms:
+                raise ValueError("Link outside requested platform")
+            if value not in result[key]:
+                cap=min(goal,100) if goal and key=="tiktok" else 8 if key=="meta" else 4
+                if len(result[key])>=cap:
+                    raise ValueError(f"At most {cap} distinct links for {key}")
+                result[key].append(value)
+        except (ValueError,UnicodeError):
+            errors.append(f"links line {index}: check HTTPS detail path, supported platform, mode and link cap")
+    if errors:
+        raise ValueError(f"INVALID_LINKS (Meta 8, TikTok {goal or 4}, other groups 4)\n"+"\n".join(errors))
     return result
 
 
@@ -251,6 +278,8 @@ class Requests:
         self.count=0
         self.budget=LIMIT
         self.interrupted={}
+        self.retried=set()
+        self.retryable=False
 
     def proxy(self,host,explicit):
         if not self.market_mode:
@@ -258,6 +287,22 @@ class Requests:
         return self._selected[host] if self.routes[host]=="https_proxy" else False
 
     def get(self,platform,host,kind,fn):
+        # Only a timed-out public listing or an explicitly transient upstream response.
+        # No retry of individual ads, ordinary 503s, 404s, TLS or access restrictions.
+        start=self.count
+        self.retryable=False
+        result=self._once(platform,host,kind,fn)
+        if (self.count>start and self.retryable and host not in self.retried and
+                len(self.retried)<2 and self.count<self.budget):
+            self.retried.add(host)
+            self.log[-1]["retry_scheduled"]=True
+            self.stopped.discard(host)
+            self.interrupted[host]=1
+            result=self._once(platform,host,kind,fn)
+            self.log[-1]["retry_of"]=start
+        return result
+
+    def _once(self,platform,host,kind,fn):
         if host in self.stopped or self.count>=self.budget:
             return None
         delay=10 if host==PIPI else 1
@@ -292,20 +337,29 @@ class Requests:
             if message in ("Search filters not confirmed","Missing public search results",
                     "Attribution mismatch","Detail URL mismatch","Missing Meta backlink",
                     "Use a direct TikTok Top Ads detail URL","Not an advertising page",
-                    "trusted HTTP CONNECT proxy required in HTTPS_PROXY"):
+                    "trusted HTTP CONNECT proxy required in HTTPS_PROXY",
+                    "meta_token_expired","meta_identity_verification_required","meta_rate_limited",
+                    "meta_unsupported_version","tiktok_token_invalid","tiktok_rate_limited",
+                    "tiktok_region_unsupported","snapchat_region_unsupported","snapchat_rate_limited"):
                 error=message
             tunnel=re.match(r"Tunnel connection failed: ([0-9]{3})\b",message)
             if tunnel:
                 error="tunnel_"+tunnel.group(1)
             event.update(result="unavailable",reason=error)
+            self.retryable=(self.market_mode and self.budget>LIMIT
+                and kind in ("search","public_creatives","country_page","public_cards")
+                and isinstance(exc,(TimeoutError,net.TemporaryDetailError)))
             if (self.budget>LIMIT and host=="www.adsrepository.com" and kind=="detail"
                     and isinstance(exc,net.TemporaryDetailError) and not self.interrupted.get(host)
                     and sum(x.get("deferred",False) for x in self.log)<3):
                 # Isolated gateway failure: abandon that ID. Back off before a different request.
                 self.interrupted[host]=1
                 event["deferred"]=True
-            elif (error in ("HTTP 401","HTTP 403","HTTP 407","HTTP 429","HTTP 451") or isinstance(exc,OSError)
-                    or error.startswith("HTTP 5")):
+            elif (error in ("HTTP 401","HTTP 403","HTTP 407","HTTP 429","HTTP 451",
+                            "meta_token_expired","meta_identity_verification_required","meta_rate_limited",
+                            "meta_unsupported_version","tiktok_token_invalid","tiktok_rate_limited",
+                            "tiktok_region_unsupported","snapchat_region_unsupported","snapchat_rate_limited")
+                    or isinstance(exc,OSError) or error.startswith("HTTP 5")):
                 self.stopped.add(host)
             return None
         finally:
@@ -368,7 +422,10 @@ def facebook(req,a,terms,hints):
 def top_ads(req,a,terms,hints):
     official,refs=[],[]
     for url in hints:
-        row=req.get("tiktok",TIK,"top_ads",lambda:sources.public_card(url,req.proxy(TIK,a.proxy),verify_copy=True))
+        if TIK in req.stopped or req.count>=req.budget:
+            break
+        row=req.get("tiktok",TIK,"top_ads",lambda:sources.public_card(
+            url,req.proxy(TIK,a.proxy),verify_copy=True,**({"requested":a.country} if getattr(a,"goal",None) else {})))
         if not row:
             continue
         term=d.hit(row["body"],terms) or d.hit(row["publisher"],terms)
@@ -446,15 +503,34 @@ def run(a):
     if (sources.region_code(a.country)!=a.country or len(terms)>4 or any(not q or len(q)>100
             or re.search(r"[\x00-\x1f\x7f]|://|(?i:bearer |api[_-]?key=|token=)",q) for q in terms)):
         raise ValueError("Use a two-letter country and 1–4 short public phrases only")
-    platforms=["facebook","tiktok"] if a.platform=="both" else [a.platform]
-    hints=links(a.links,platforms,a.official_only)
+    platforms=(["facebook","tiktok"] if a.platform=="both"
+               else ["facebook","tiktok","snapchat"] if a.platform=="all"
+               else [a.platform])
+    hints=links(a.links,platforms,a.official_only,a.goal)
+    if a.links_only and (a.references_only or not any(hints.values()) or hints["facebook"] or hints["pipiads"] or a.category or a.catalog!="auto" or a.follow_up):
+        raise ValueError("--links-only accepts supplied Facebook, Sprites and TikTok official links only")
+    if a.host_evidence and (not hints["meta"] or a.offline):
+        raise ValueError("Pair --host-evidence with --links for the current host session")
+    if hints["meta"] and (a.target_only or a.references_only):
+        raise ValueError("Use market lookup without --target-only or --references-only for Meta links")
     if a.cache_days is not None and (not a.history or not 0<=a.cache_days<=30 or a.follow_up or a.links):
         raise ValueError("Use --cache-days 0..30 with --history, without --links or --follow-up")
     if (a.catalog_only or a.catalog!="auto") and not a.goal:
         raise ValueError("--catalog requires --goal")
     if a.catalog_only and (a.catalog=="off" or a.links or a.category):
         raise ValueError("Select a collection without separate links or categories")
-    if a.goal and (a.references_only or a.target_only or a.official_only or a.cache_days is not None):
+    if a.scavio_max_credits<0 or a.scavio_max_credits>30:
+        raise ValueError("--scavio-max-credits must be between 0 and 30")
+    if a.scavio_max_credits>0 and not a.scavio_approved:
+        raise ValueError("Set --scavio-approved after confirming Scavio credit cost with the user")
+    if a.scavio_approved and a.scavio_max_credits==0:
+        raise ValueError("Set --scavio-max-credits 1..30 when --scavio-approved is set")
+    if a.browser_import and a.references_only:
+        raise ValueError("--browser-import requires market mode")
+    if a.from_relay and (a.references_only or a.offline or a.follow_up):
+        raise ValueError("--from-relay requires online market mode without --follow-up")
+    if a.goal and (a.references_only or a.target_only or a.cache_days is not None
+                   or (a.official_only and a.official_apis=="off")):
         raise ValueError("--goal needs a fresh country search, without restricted sources or cache reuse")
     a.expand=bool(a.expand or a.recipe or a.goal)
     if a.references_only and (a.expand or a.follow_up or a.history):
@@ -517,10 +593,11 @@ def run(a):
                                   browser_used=False,api_used=False),
                 index_slice=a.index if any(e["step"]=="public_index" for e in req.log) else None,
                 checks=req.log,request_limit_reached=req.count>=LIMIT,queries=queries)
+    status["reason_codes"]=["OFFLINE"] if a.offline else (["GAP_PLATFORM"] if missing else [])+(["CREATIVE_ONLY"] if refs or samples else [])+(["NEED_REVIEW"] if ads else [])
     a.out.mkdir(parents=True,exist_ok=False)
     for name,data in (("ads",ads),("references",refs),("samples",samples),("status",status)):
         n.write_json(a.out/(name+".json"),data)
     (a.out/"NEXT.md").write_text(render(status,ads,refs,samples),encoding="utf8")
-    print(json.dumps(dict(status=state,counts=counts,official_gaps=gaps,http=http),ensure_ascii=False))
+    print(json.dumps(dict(status=state,counts=counts,official_gaps=gaps,http=http,reason_codes=status["reason_codes"]),ensure_ascii=False))
     return 2 if missing or a.offline else 0
 

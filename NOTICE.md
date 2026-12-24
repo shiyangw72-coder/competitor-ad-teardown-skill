@@ -57,3 +57,9 @@ Browser-free lookup also supports [PiPiADS advertiser archives](https://www.pipi
 [BigSpy Facebook](https://bigspy.com/tools/facebook-ad-library) and [BigSpy TikTok](https://bigspy.com/tiktok-ad-library) supply optional public cards. Country labels belong to the archive. The [European advertiser benchmark](https://huggingface.co/datasets/bryanphandhy/meta-winning-ads-eu-reach-b2b-benchmark) by bryanphandhy is read on demand for advertiser leads. No dataset, media or live exports from those services are bundled. Two- and three-letter country codes are used for matching only.
 
 公开广告卡片与欧洲样本只按需联网读取，权利归原权利人。不得据此声称获得平台授权、掌握实际定向或确定投放效果。国家代码仅作匹配。
+
+## 未发布的检索试验 · 2026-12-23
+
+新增两个公开发现入口，修改 Facebook 存档补查、TikTok 多地核验与分平台复核统计。文件包中不附带下载的广告数据。第三方广告与品牌权利归原权利人。
+
+This unreleased revision changes public discovery, country checks, link intake and review summaries. It consults [SocialTap](https://socialtap.dev/tools/tiktok-top-ads/) and the [TikTok](https://openadlibrary.com/tiktok-ad-library) and [Meta](https://openadlibrary.com/meta-ad-library) previews from OpenAdLibrary. The packages contain no retrieved ad dataset from those sources. Rights remain with their respective owners.

@@ -26,7 +26,7 @@ python scripts/teardown.py run --url "https://ads.tiktok.com/business/creativece
 
 | 用户要什么 | analyze 时指定 | 最终需要什么 |
 |---|---|---|
-| 免费查询后做投放方案 | `--lookup 目录 --task strategy` | 参考文案、原创稿、六项建议。仅按已复核样本分析，禁止排名 |
+| 免费查询后做投放方案 | `--lookup 目录 --task strategy` | 单例默认一稿和一项素材建议。多例或 `--full-plan` 填六项。仅按已复核样本分析，禁止排名 |
 | 找同行原文 | `--task copy` | 至少一条复核同行，带观察日、定位、译意、结构与风险 |
 | 只拆素材 | `--task media` | 原文件与实看记录，有图片或视频时分别举证 |
 | 判断市场样本够不够比较 | `--task market` | 分市场统计、可比性复核、每市场至少 20 组、主体与季节检查。通过也不等于值得进入 |

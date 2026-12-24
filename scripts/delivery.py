@@ -32,6 +32,44 @@ PROMISE=re.compile(r"\d|[%$€£¥]|(?:mon|tues|wednes|thurs|fri|satur|sun)day|�
                    r"\b(?:free|guarantee[d]?|certified|in stock|discount|lifetime|tomorrow|live tonight)\b|"
                    r"现货|免费|折扣|包邮|认证|送达|保修|保证|限时|最低价|直播|gratis|garantizado|descuento",re.I)
 
+# Distinguish availability checks from availability claims. Mask only a narrow
+# non-assertive phrase. Every other claim in the same field is still checked.
+CHECK_STOCK=re.compile(
+    r"\b(?:check|ask|see|find out)\s+(?:if|whether)\s+(?:[\w'-]+\s+){1,6}(?:is|are)\s+in stock\b"
+    r"|\b(?:notify|tell|alert) me when (?:[\w'-]+\s+){1,6}(?:is |are )?(?:back )?in stock\b"
+    r"|(?:查看|查询|咨询|确认)(?:商品|该商品|产品)?是否有现货",re.I)
+SCARCITY=re.compile(
+    r"\b(?:when (?:it(?:['’]s| is)|they(?:['’]re| are)) gone|while (?:stocks?|supplies) last|"
+    r"selling (?:out )?fast|only a few (?:left|remain)|last (?:few|chance)|almost sold out|"
+    r"low stock|limited (?:stock|supply)|back in stock|sold out|no restocks?|"
+    r"en stock|hasta agotar existencias|últimas unidades|em estoque|últimas peças|"
+    r"en rupture de stock|auf lager|nur solange der vorrat reicht)\b|库存紧张|售完即止|仅剩|即将售罄|错过不再",re.I)
+SOFT=re.compile(r"\b(?:hurry|don't miss out|don’t miss out|act now|exclusive offer|be quick)\b|抓紧|别错过|抢先入手",re.I)
+
+
+def rules():
+    return ("## 填写与验收规则（字段下标从 0 开始）\n"
+            "- reviewer 写复核人，limitations 至少 6 个有效字符，next_step 至少 5 个。保留 copies 原编号。译意、结构、风险每项至少 3 个有效字符。\n"
+            "- drafts 每项至少 2 个有效字符，正文至少 6 个。正文、验证假设各稿须不同。hook/body/title/description/cta 禁未核数字、货币、百分比、日期及商业承诺。\n"
+            "- 硬规则包括 free、guarantee、certified、in stock、discount、lifetime、tomorrow、live tonight、星期、现货、免费、折扣、包邮、认证、送达、保修、保证、限时、最低价、直播及稀缺表述。"
+            "例如 when it’s gone 与 while stocks last。只可逐字采用本方已确认的 profile.facts，不能拿同行 ID 当本方依据。\n"
+            "- 请结合语境复核所有语言。询问库存如 Check if your size is in stock 可用。Hurry、别错过等催促语需在对应稿加 claim_note 说明语境（至少 8 个有效字符），或改写。备注不能豁免硬规则。\n"
+            "- advice 各字段至少 4 个有效字符，不重复。没有 --metrics 时 budget/scale 仅写条件和公式，禁止数字、金额阈值、百分号、千分号、等号和立即放量。"
+            "有 --metrics 时保留自动复算字段。单例简版只填 creative 的变量、固定条件、比较指标。\n"
+            "- 配方 local、aliases、scenes、brands、require、exclude、context 每项最多 10 个短语，每条 1–100 字符。")
+
+
+def claims(text,facts):
+    import unicodedata
+    text=unicodedata.normalize("NFKC",text)
+    for value in sorted(facts.values(),key=len,reverse=True):
+        exact=unicodedata.normalize("NFKC",value)
+        # Never let a confirmed number inside a larger one mask that larger claim.
+        text=re.sub(r"(?<![\d.])"+re.escape(exact)+r"(?!\d|[.,]\d)"," ",text)
+    text=CHECK_STOCK.sub(" ",text)
+    return bool(PROMISE.search(text) or SCARCITY.search(text)),bool(SOFT.search(text))
+
+
 def risks(text):
     return [k for k,v in RISKS.items() if re.search(v,text,re.I)]
 
@@ -62,52 +100,104 @@ def source(a):
     number,name=a["origin"].split("-",1)
     return f'文件 {number} · {name} · 第 {a["row"]} 条 · {a["platform"]} / {a["country"]} · ID {a["id"] or "未披露"} · {a["observed_at"] or "未知"}'
 
-def campaign(plan,copied,cfg):
-    """Shared draft, budget and six-section checks for both evidence levels."""
+def campaign(plan,copied,cfg,*,light=False):
+    """Validate all supplied fields before returning. Never certify a thin full plan."""
     errors=[]
-    lines=[]
+    lines=["## 原创测试稿",""]
     def need(ok,msg):
         if not ok:
             errors.append(msg)
-    def required(obj,fields,label,minlen=2):
+    def required(obj,fields,label,minlen):
         for k in fields:
-            need(real(obj.get(k),minlen),label+" 缺少有效内容 "+k)
-    drafts=plan.get("drafts",[])
-    need(3<=len(drafts)<=5,"需要3至5版原创稿")
+            need(real(obj.get(k),minlen),label+"."+k+f" 缺少有效内容（至少 {minlen} 个有效字符）")
+    drafts=plan.get("drafts")
+    if not isinstance(drafts,list):
+        errors.append("drafts 应为列表")
+        drafts=[]
+    need(len(drafts)==1 if light else 3<=len(drafts)<=5,
+         "drafts 单例简版只填一版原创稿" if light else "drafts 需要3至5版原创稿")
     bodies=set()
     hypotheses=set()
-    lines+=["## 原创测试稿",""]
-    for idx,d in enumerate(drafts,1):
+    for idx,d in enumerate(drafts):
+        label=f"drafts[{idx}]"
+        if not isinstance(d,dict):
+            errors.append(label+" 应为对象")
+            d={}
         ref=d.get("ref","")
-        label=f"第 {idx} 稿"
-        required(d,DRAFT,label)
-        need(ref in copied,label+" 缺少本次选用的文案编号")
+        required(d,DRAFT,label,2)
+        need(isinstance(ref,str) and ref in copied,label+".ref 缺少本次选用的文案编号")
         body=research.fold(d.get("body",""))
         hyp=research.fold(d.get("hypothesis",""))
-        need(len(body)>=6 and body not in bodies and hyp not in hypotheses,label+" 正文与验证假设须有区别")
+        need(len(body)>=6,label+".body 正文至少 6 个有效字符")
+        need(body not in bodies,label+".body 正文须有区别")
+        need(hyp not in hypotheses,label+".hypothesis 验证假设须有区别")
         bodies.add(body)
         hypotheses.add(hyp)
         for k in ("hook","body","title","description","cta"):
             field=d.get(k,"")
+            if not isinstance(field,str):
+                continue
             compact=research.fold(field)
             if any((compact and compact==research.fold(t["text"]) and k=="body") or
                     (len(research.fold(t["text"]))>=16 and research.fold(t["text"]) in compact)
                     for a in copied.values() for t in n.text_slots(a)):
-                errors.append(label+" 疑似照抄同行")
-            for value in sorted(cfg.get("facts",{}).values(),key=len,reverse=True):
-                field=field.replace(value," ")
-            need(not PROMISE.search(field),label+" 有未确认的数字、时间或商业承诺 "+k)
-        lines+=[f'### {label} · {n.md(ref)}',""]+[f'- {cn}　{n.md(d.get(k))}' for k,cn in DRAFT.items()]+[""]
-    lines+=["## 投放建议（仅供测试，未操作账户）",""]
-    values=[]
+                errors.append(label+"."+k+" 疑似照抄同行")
+            hard,soft=claims(field,cfg.get("facts",{}))
+            need(not hard,label+"."+k+" 有未确认的数字、时间或商业承诺。请改写或提供本方事实依据")
+            if soft:
+                need(real(d.get("claim_note"),8),label+"."+k+" 可能暗示紧迫性。请改写或填写 "+label+".claim_note 说明语境")
+        lines+=[f'### 第 {idx+1} 稿 · {n.md(ref)}',""]+[f'- {cn}　{n.md(d.get(k))}' for k,cn in DRAFT.items()]+[""]
+        vs=d.get("video_script")
+        if isinstance(vs,dict):
+            vs_fields=(("hook_0_3s","0–3s 视觉与钩子"),("demo_3_12s","3–12s 核心演示"),
+                       ("proof_12_20s","12–20s 信任细节"),("cta_end","结尾 CTA"))
+            vs_lines=[]
+            for vk,vcn in vs_fields:
+                vtxt=vs.get(vk,"")
+                if not isinstance(vtxt,str) or not vtxt.strip():
+                    continue
+                vcompact=research.fold(vtxt)
+                if any((len(research.fold(t["text"]))>=16 and research.fold(t["text"]) in vcompact)
+                       for a in copied.values() for t in n.text_slots(a)):
+                    errors.append(label+".video_script."+vk+" 疑似照抄同行")
+                vhard,vsoft=claims(vtxt,cfg.get("facts",{}))
+                need(not vhard,label+".video_script."+vk+" 有未确认的数字、时间或商业承诺。请改写或提供本方事实依据")
+                if vsoft:
+                    need(real(d.get("claim_note"),8),label+".video_script."+vk+" 可能暗示紧迫性。请改写或填写 "+label+".claim_note 说明语境")
+                vs_lines.append(f"- {vcn}　{n.md(vtxt)}")
+            if vs_lines:
+                lines+=["#### 视频分镜骨架",""]+vs_lines+[""]
+        if d.get("claim_note"):
+            lines+=["- 语境复核　"+n.md(d["claim_note"]),""]
+    lines+=["## 单例素材测试建议（不提供预算或放量结论）" if light else "## 投放建议（仅供测试，未操作账户）",""]
+    advice=plan.get("advice")
+    if not isinstance(advice,dict):
+        errors.append("advice 应为对象")
+        advice={}
+    if light:
+        need(set(advice)<= {"creative"},"advice 单例简版仅填 creative。完整方案请用 --full-plan 在新目录开始")
+    values={}
+    cleaned={}
     for section,(cn,fields) in SECTIONS.items():
-        data=plan.get("advice",{}).get(section,{})
-        required(data,fields,cn,4)
-        values.extend(research.fold(data.get(k,"")) for k in fields)
+        if light and section!="creative":
+            continue
+        data=advice.get(section,{})
+        if not isinstance(data,dict):
+            errors.append("advice."+section+" 应为对象")
+            data={}
+        cleaned[section]=data
+        required(data,fields,cn+" advice."+section,4)
+        for k in fields:
+            value=research.fold(data.get(k,""))
+            if value:
+                path="advice."+section+"."+k
+                if value in values:
+                    errors.append(path+" 与 "+values[value]+" 建议子项重复")
+                values[value]=path
         lines+=["### "+cn,""]+["- "+label+"　"+n.md(data.get(k)) for k,label in fields.items()]+[""]
-    errors.extend(performance.validate(plan.get("advice",{}),cfg.get("metrics")))
-    need(len(values)==len(set(values)),"建议子项重复，请按各项分别说明")
+    errors.extend(performance.validate(cleaned,cfg.get("metrics"),light=light))
     return errors,lines
+
 
 def check(run,plan,captures=None,reviews=None):
     snap=research.read(run/"snapshot.json")
@@ -159,7 +249,14 @@ def check(run,plan,captures=None,reviews=None):
     if task in ("copy","full"):
         lines+=["## 同行原文与解读",""]
         need(plan.get("copies"),"缺少带来源的同行文案")
-        for item in plan.get("copies",[]):
+        items=plan.get("copies",[])
+        if not isinstance(items,list):
+            errors.append("copies 应为列表")
+            items=[]
+        for i,item in enumerate(items):
+            if not isinstance(item,dict) or not isinstance(item.get("ref"),str):
+                errors.append(f"copies[{i}].ref 缺少原始编号")
+                continue
             ref=item["ref"]
             card=bank.get(ref)
             a=bypos.get((card["origin"],card["row"])) if card else None
@@ -373,7 +470,7 @@ def finalize(run,plan,out,captures=None,reviews=None):
                     card["local_asr"]=research.read(assets.inside(captures,item["asr"]))
         n.write_json(out/"evidence.json",list(cards.values()))
     (out/name).write_text("\n".join(lines)+"\n",encoding="utf-8")
-    n.write_json(out/"validation.json",dict(passed=not errors,issues=errors,reviewed=stats,
+    n.write_json(out/"validation.json",dict(passed=not errors,reason_codes=["VALIDATION_FAILED" if errors else "VERIFIED"],issues=errors,reviewed=stats,
         evidence_sha256=None if errors else sha(out/"evidence.json"),
         file=name,sha256=sha(out/name),plan_sha256=sha(plan) if plan.is_file() else None))
     print(out/name)
@@ -418,7 +515,7 @@ def audit(text):
         gap=int(m[1])-int(m[2])-int(m[3])
         if gap>0:
             messages.append(f"请核查另 {gap} 组的排除明细")
-    return dict(passed=False,mode="lint_only",excerpts=len(quotes),missing_locators=missing,
+    return dict(passed=False,mode="lint_only",reason_codes=["LINT_ONLY"],excerpts=len(quotes),missing_locators=missing,
                 overlong=long,commonalities=count,issues=messages+["非结构化文档只能提示风险，须回到原始证据验收"])
 
 def commands(modes):
@@ -446,6 +543,8 @@ def verify(folder):
         plan=folder.parent/"plan.json"
         ok=not plan.is_symlink() and data.get("plan_sha256")==sha(plan)
     print("Consistent" if ok else "Incomplete or changed")
+    if not ok:
+        print(json.dumps(dict(reason_codes=["VERIFY_FAILED"])))
     return 0 if ok else 2
 
 def dispatch(args):

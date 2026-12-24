@@ -20,11 +20,13 @@ SEEDS=(
  ("software",("软件","logiciel","programa informático"),"software",()),
  ("shoes",("鞋子","鞋","calçados","zapatos","chaussures"),"shoes",()),
  ("solar panels",("太阳能板","paneles solares","painéis solares","panneaux solaires"),"solar panel",()),
+ ("women's clothing",("女装","womenswear","ladies clothing","moda feminina","ropa de mujer","mode femme","Damenmode"),"women's fashion",("dress","dresses")),
 )
 LOCAL={
- "BR":("cesto de vime","seguro auto","perfume","curso","café","carros usados","bomba industrial","software","calçados","painéis solares"),
- "MX":("cesta de mimbre","seguro de auto","perfume","curso","café","autos usados","bomba industrial","software","zapatos","paneles solares"),
- "FR":("panier en osier","assurance auto","parfum","cours","café","voiture occasion","pompe industrielle","logiciel","chaussures","panneaux solaires"),
+ "BR":("cesto de vime","seguro auto","perfume","curso","café","carros usados","bomba industrial","software","calçados","painéis solares","moda feminina"),
+ "MX":("cesta de mimbre","seguro de auto","perfume","curso","café","autos usados","bomba industrial","software","zapatos","paneles solares","ropa de mujer"),
+ "FR":("panier en osier","assurance auto","parfum","cours","café","voiture occasion","pompe industrielle","logiciel","chaussures","panneaux solaires","mode femme"),
+ "DE":("Weidenkorb","Kfz Versicherung","Parfüm","Online Kurs","Kaffee","Gebrauchtwagen","Industriepumpe","Software","Schuhe","Solaranlage","Damenmode"),
 }
 FIELDS=("local","aliases","scenes","brands","require","exclude","context")
 BAD=re.compile(r"[\x00-\x1f\x7f]|://|bearer |api[_-]?key=|token=|@|[\\/]",re.I)
@@ -44,10 +46,14 @@ def distinct(words):
 def plural(term):
     if term.isupper() or not re.fullmatch("[a-zA-Z -]+[a-zA-Z]{3,}",term):
         return []
-    if term.lower().endswith(("ss","us","is","news","ware","ance","ing","fee","ment")):
+    if term.lower().endswith("ss"):
+        return [term+"es"]
+    if term.lower().endswith(("us","is","news","ware","ance","ing","fee","ment")):
         return []
     if term.lower().endswith(("ch","sh","x","z")):
         return [term+"es"]
+    if term.lower().endswith(("sses","shes","ches","xes","zes")):
+        return [term[:-2]]
     if term.lower().endswith("ies"):
         return [term[:-3]+"y"]
     if term.lower().endswith("s"):
@@ -61,18 +67,29 @@ def plan(a,terms):
         if a.recipe.stat().st_size>16384:
             raise ValueError("Recipe too large")
         cfg=read(a.recipe)
-    if not isinstance(cfg,dict) or set(cfg)-set(FIELDS)-{"topic","brand_page"}:
-        raise ValueError("Unrecognized recipe field")
+    if not isinstance(cfg,dict):
+        raise ValueError("recipe must be a JSON object")
+    issues=[]
+    if set(cfg)-set(FIELDS)-{"topic","brand_page"}:
+        issues.append("Unknown recipe fields. Allowed: "+", ".join(FIELDS+("topic","brand_page")))
     for key in FIELDS:
         values=cfg.setdefault(key,[])
-        if not isinstance(values,list) or len(values)>10 or not all(map(safe,values)):
-            raise ValueError("Use at most ten plain public phrases per list: "+key)
+        if not isinstance(values,list):
+            issues.append(key+" must be a list of 0..10 public phrases")
+            continue
+        if len(values)>10:
+            issues.append(f"{key}: {len(values)}/10, remove {len(values)-10}")
+        for index,v in enumerate(values):
+            if not safe(v):
+                issues.append(f"{key}[{index}]: use 1..100 public characters, no URL or credentials")
     for k in ("topic","brand_page"):
         if k in cfg and not safe(cfg[k]):
-            raise ValueError("Enter a public label, never a URL")
+            issues.append(k+": use a public label (1..100), never a URL")
     if not all(map(safe,terms)):
-        raise ValueError("Use public search phrases, not identifiers or addresses")
-    locale=({"PT":"BR","AR":"MX","CL":"MX","CO":"MX","ES":"MX","PE":"MX"}).get(a.country,a.country)
+        issues.append("Use public search phrases, not identifiers or addresses")
+    if issues:
+        raise ValueError("INVALID_RECIPE\n"+"\n".join(issues))
+    locale=({"PT":"BR","AR":"MX","CL":"MX","CO":"MX","ES":"MX","PE":"MX","AT":"DE","CH":"DE"}).get(a.country,a.country)
     english=terms[0]
     defaults=[]
     scenes=[]
@@ -163,7 +180,8 @@ def suggestions(req,a,cfg,platforms,hints,ideas):
                     and r.get("country")=="??" and r.get("reference_only") is True):
                 ideas.append(r)
     if "facebook" in platforms:
-        add(catalogues.gallery(req,catalogues.SP,cfg["topic"],cfg["context"]))
+        if catalogues.address(catalogues.SP,cfg["topic"]) not in hints.get("meta",[]):
+            add(catalogues.gallery(req,catalogues.SP,cfg["topic"],cfg["context"]))
         name=cfg["brand_page"]
         if not name:
             from_cards=[r["publisher"] for r in ideas if r["provider"]=="sprites"]
@@ -207,7 +225,7 @@ def run(req,a,platforms,cfg,progress,initial,ideas,hints):
         if len(req.log)==step:
             return
         progress["attempted"][p].append(term)
-        log.append(dict(platform=p,term=term,layer=layer,initial=len(options),check=step))
+        log.append(dict(platform=p,term=term,layer=layer,initial=len(options),check=len(req.log)-1))
         before=len(pending[p])
         for x in options:
             k=p+"/"+x["id"]

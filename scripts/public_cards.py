@@ -116,20 +116,31 @@ def download(req,a,host,url,kind="landing"):
     return data.decode("utf8")
 
 
-def collect(req,a,platforms,cfg,add,rows):
+def collect(req,a,platforms,cfg,add,rows,*,supplement=False):
     group=topic(a,cfg)
     if group=="off":
         return
     # Only the actually displayed page, never undisplayed records in the page payload.
     pages=5 if a.catalog!="auto" or group!="retail" else 1
-    for i in range(1,pages+1):
-        for p in platforms:
+    start=1
+    if supplement:
+        if pages!=1 or a.catalog_only:
+            return
+        # Revisit neither page one nor a failed directory. Try further public pages
+        # only when the first pass through the dedicated archive came up short.
+        start,pages=2,5
+        platforms=[p for p in platforms if any(e["platform"]==p and e["host"]==SITE
+                        and e["result"]=="read" for e in req.log)]
+    for i in range(start,pages+1):
+        for p in list(platforms):
             if len(rows)>=a.goal or req.count>=req.budget or SITE in req.stopped:
                 return
             url=address(p,group,i)
             result=market.attempt(req,p,SITE,"public_creatives",
                 lambda:parse(download(req,a,SITE,url),p,group,i,a.country,cfg))
-            if result is not None:
+            if result is None:
+                platforms=[other for other in platforms if other!=p]
+            else:
                 for hit in result:
                     missing=set(platforms)-{x["platform"] for x in rows}
                     if len(rows)+len(missing-{p})<a.goal:

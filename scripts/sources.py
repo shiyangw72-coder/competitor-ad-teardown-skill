@@ -164,7 +164,7 @@ def region_code(text):
     return "??"
 
 
-def public_material(html,record,*,identity_only=False):
+def public_material(html,record,*,identity_only=False,region_list=False):
     """Read player data accompanying one public detail. Never return unrelated feed videos."""
     block=re.findall(r"""<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>(.*?)</script>""",html,re.S|re.I)
     if len(block)!=1:
@@ -176,6 +176,12 @@ def public_material(html,record,*,identity_only=False):
             raise ValueError("player identity mismatch")
         if identity_only:
             codes=ad.get("countryCode")
+            if region_list:
+                if (isinstance(codes,list) and 1<len(codes)<=250 and all(
+                        isinstance(x,str) and re.fullmatch("[A-Z]{2}",x) and region_code(x)==x
+                        for x in codes) and len(set(codes))==len(codes)):
+                    return codes
+                return []
             if isinstance(codes,list) and len(codes)==1 and re.fullmatch("[A-Z]{2}",str(codes[0])):
                 return codes[0]
             return "??"
@@ -193,7 +199,18 @@ def public_material(html,record,*,identity_only=False):
         raise ValueError("player identity or format unavailable") from None
 
 
-def public_card(url,proxy=False,media=None,*,verify_copy=False):
+def valid_regions(row):
+    codes=row.get("region_codes")
+    return (row.get("provider")=="tiktok_top_ads" and row.get("country_basis")=="region"
+            and row.get("platform")=="tiktok" and row.get("source_checked") is True
+            and row.get("evidence_basis")=="public_html_region_list"
+            and isinstance(codes,list) and 1<len(codes)<=250 and row.get("country") in codes
+            and row.get("region_label")==f"View all ({len(codes)})" and
+            all(isinstance(x,str) and re.fullmatch("[A-Z]{2}",x) and region_code(x)==x for x in codes)
+            and len(set(codes))==len(codes))
+
+
+def public_card(url,proxy=False,media=None,*,verify_copy=False,requested=None):
     """Read only an explicit Top Ads public detail. No JS, cookies or login flow."""
     from inspect_assets import Visible,fetch,proxy_options
     ident=tiktok_id(url)
@@ -213,6 +230,15 @@ def public_card(url,proxy=False,media=None,*,verify_copy=False):
         code=public_material(buf.decode("utf-8","replace"),row,identity_only=True)
         row.update(region_label=row["country"],country=code if region_code(row["country"])==code else "??",
                    evidence_basis="public_html_caption_match",source_checked=True)
+        # Never interpret a URL parameter, language or a bare "View all" as a country.
+        # A grouped region needs the exact field count AND the same ad's full country list.
+        if requested and row["country"]=="??" and page.lines.count("Region")==1:
+            index=page.lines.index("Region")
+            codes=public_material(buf.decode("utf-8","replace"),row,identity_only=True,region_list=True)
+            if (requested in codes and page.lines[index+1:index+3]==[f"View all ({len(codes)})","Industry"]
+                    and page.lines.index("About this ad")<index<page.lines.index("Ad caption")):
+                row.update(country=requested,region_label=f"View all ({len(codes)})",
+                           region_codes=codes,evidence_basis="public_html_region_list")
     # Keep only a clearly labelled visible destination also present in the anchors.
     if page.lines.count("Landing Page")==1:
         label=page.lines.index("Landing Page")

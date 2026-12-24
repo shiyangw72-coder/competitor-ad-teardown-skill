@@ -36,6 +36,14 @@ def doctor():
     print("Public HTTP lookup available in Python. Host search and browser capabilities require tool inventory. No remote calls.")
     import os
     print("Scavio API key:", "configured" if os.getenv("SCAVIO_API_KEY") else "optional / absent")
+    meta_ok = "configured" if os.getenv("META_AD_LIBRARY_TOKEN", "").strip() else "absent"
+    tt_ok = "configured" if (os.getenv("TIKTOK_COMMERCIAL_TOKEN", "").strip() or (os.getenv("TIKTOK_CLIENT_KEY", "").strip() and os.getenv("TIKTOK_CLIENT_SECRET", "").strip())) else "absent"
+    sc_ok = "configured" if os.getenv("SCAVIO_API_KEY", "").strip() else "absent"
+    print("4-Channel Relay Readiness:")
+    print(f"  Channel 1 (Official API): Meta EU/GB={meta_ok}, TikTok EEA/GB={tt_ok}, Snapchat EU-27+TR=keyless ready")
+    print("  Channel 2 (Free Lookup): ready")
+    print("  Channel 3 (Host Browser Import): ready (--browser-import / prepare-browser)")
+    print(f"  Channel 4 (Scavio Paid Opt-In): OFF by default (1 credit/call; SCAVIO_API_KEY={sc_ok})")
     missing = [name for name in FILES if not (ROOT/name).is_file()]
     if missing:
         raise ValueError("Missing " + ", ".join(missing))
@@ -497,6 +505,23 @@ def main():
         c.add_argument("--"+name,type=Path,required=True)
     import lookup
     lookup.commands(modes)
+    pb=modes.add_parser("prepare-browser",help="Write official browser URLs and a pre-filled --browser-import template")
+    pb.add_argument("--term",action="append",required=True)
+    pb.add_argument("--country",required=True)
+    pb.add_argument("--platform",action="append",choices=("facebook","tiktok","google","linkedin"))
+    pb.add_argument("--out",type=Path,required=True)
+    pa=modes.add_parser("plan-ad",help="Build proxy-signal inference, video script skeletons and test budget plan from confirmed peers")
+    pa.add_argument("--lookup",type=Path,required=True,help="Confirmed lookup directory containing peers.json")
+    pa.add_argument("--out",type=Path,required=True)
+    pa.add_argument("--aov",help="Optional average order value for unit-economics test budget math")
+    pa.add_argument("--margin",help="Optional gross margin fraction in (0, 1], e.g. 0.55")
+    pa.add_argument("--currency",default="USD")
+    pa.add_argument("--daily-budget",help="Optional preferred daily test budget")
+    pa.add_argument("--goal-type",choices=("purchase","lead"),default="purchase")
+    ta=modes.add_parser("test-api",help="Read-only connectivity self-check for Channel 1 official APIs (no Scavio)")
+    ta.add_argument("--country",default="DE")
+    ta.add_argument("--platform",choices=("meta","tiktok","snapchat","all"),default="all")
+    ta.add_argument("--proxy",action="store_true")
     import discover
     discover.commands(modes)
     import delivery
@@ -510,6 +535,24 @@ def main():
             return market.confirm(args)
         if args.mode=="lookup":
             return lookup.run(args)
+        if args.mode=="prepare-browser":
+            import relay
+            plats=args.platform or ["facebook","tiktok"]
+            print(json.dumps(relay.prepare_browser_kit(args.term,args.country.upper(),plats,args.out),ensure_ascii=False))
+            return 0
+        if args.mode=="plan-ad":
+            import media_plan
+            res=media_plan.generate(args.lookup,args.out,aov=args.aov,margin=args.margin,
+                                    currency=args.currency,daily_budget=args.daily_budget,goal_type=args.goal_type)
+            print(json.dumps(res,ensure_ascii=False))
+            return 0
+        if args.mode=="test-api":
+            import official_apis
+            plats=("meta","tiktok","snapchat") if args.platform=="all" else (args.platform,)
+            res=official_apis.probe_official_apis(args.country.upper(),plats,args.proxy)
+            print(json.dumps(res,ensure_ascii=False,indent=2))
+            has_err=any(v.get("status")=="error" for v in res["platforms"].values())
+            return 2 if has_err else 0
         if args.mode=="budget":
             import performance
             values=research.read(args.metrics)
@@ -540,6 +583,7 @@ def main():
         return 0
     except (csv.Error, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print("Cannot complete:", e, file=sys.stderr)
+        print(json.dumps({"reason_codes":["INVALID_RECIPE" if str(e).startswith("INVALID_RECIPE") else "INVALID_LINKS" if str(e).startswith("INVALID_LINKS") else "INPUT_OR_IO_ERROR"]}),file=sys.stderr)
         return 1
 
 

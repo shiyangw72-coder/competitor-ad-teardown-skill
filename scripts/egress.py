@@ -13,7 +13,7 @@ from urllib.request import proxy_bypass_environment
 
 from resources import VERSION as BUILD
 
-HOSTS = frozenset(("bigspy.com","huggingface.co","www.adsrepository.com", "mediaadslibrary.com", "ads.tiktok.com", "www.sprites.ai", "whatscales.io", "socialpeta.com", "www.pipiads.com"))
+HOSTS = frozenset(("graph.facebook.com","adsapi.snapchat.com","open.tiktokapis.com","socialtap.dev","openadlibrary.com","www.facebook.com","bigspy.com","huggingface.co","www.adsrepository.com", "mediaadslibrary.com", "ads.tiktok.com", "www.sprites.ai", "whatscales.io", "socialpeta.com", "www.pipiads.com"))
 PORTS = {"http": 80, "https": 443, "socks5": 1080, "socks5h": 1080}
 
 
