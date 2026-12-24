@@ -7,7 +7,7 @@ description: "无浏览器也能查。用一句话免密钥查 Facebook 和 TikT
 
 # 同行广告反推
 
-本目录是 **v3.14.0 四渠道接力与可视化看板试验版（未发布）**。完整教程见 [四渠道配置教程](references/setup-guide.md)，效果样张见 [relay-report-example.md](examples/relay-report-example.md)。`lookup` 默认按固定顺序接力查询，跨渠道合并去重、凑满 `goal` 即停，并在报告中逐渠道列明抓到几条与为 0 的原因：
+本目录是 **v3.14.0 四渠道接力与可视化看板正式版**。完整教程见 [四渠道配置教程](references/setup-guide.md)，效果样张见 [relay-report-example.md](examples/relay-report-example.md)。`lookup` 默认按固定顺序接力查询，跨渠道合并去重、凑满 `goal` 即停，并在报告中逐渠道列明抓到几条与为 0 的原因：
 
 1. **官方公开 API**（有 Token 时；EU-27 + TR 的 Snapchat 免密钥）。
 2. **免费公开 `lookup`**（仅在前序未凑满且未加 `--official-only` 时执行）。

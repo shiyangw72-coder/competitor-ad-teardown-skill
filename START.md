@@ -1,6 +1,6 @@
 # 同行广告反推 v3.14.0
 
-**四渠道接力与可视化看板试验版（v3.14.0-preview），尚未发布。** 请用本地压缩包试用。GitHub 命令只能安装仓库中的版本。完整教程见 [references/setup-guide.md](references/setup-guide.md)。
+**v3.14.0 正式版：四渠道接力与可视化看板。**完整教程见 [references/setup-guide.md](references/setup-guide.md)。
 
 ## 装好后，直接说一句
 
