@@ -10,9 +10,11 @@ ROOT = HERE.parent
 
 
 def main():
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1",
+               PYTHONPATH=os.pathsep.join([str(HERE), str(HERE / "archive")]))
     for args in (["tests/test_legacy.py"],["tests/test_audit.py",str(ROOT)],
-                 ["-m","unittest","discover","-s","tests","-p","test_*.py","-v"]):
+                 ["-m","unittest","discover","-s","tests","-p","test_*.py","-v"],
+                 ["-m","unittest","discover","-s","tests/archive","-p","test_*.py","-v"]):
         if subprocess.call([sys.executable, "-B"] + args, cwd=ROOT, env=env):
             return 1
     for script in ("tests/check_tiktok_v330.py","tests/check_v333.py"):
